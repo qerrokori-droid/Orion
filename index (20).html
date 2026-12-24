@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://api.groq.com" crossorigin>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Orion</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#151520">
+<meta name="claude:search" content="Orion — чат с ИИ на русском с космическими анимациями. Отвечает на вопросы, пишет код и рисует SVG-картинки.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Golos+Text:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#faf9f6;--side:#f2f0ea;--card:#fff;--ink:#1d1c1a;--mut:#77736b;--line:#e4e1d8;--acc:#4b5cf0;--star:#b99a55;--fs:16px;--lh:1.6;--ff:"Golos Text",system-ui,sans-serif}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1b1b1a;--side:#151514;--card:#262624;--ink:#eceae4;--mut:#9c988f;--line:#383733}
+*{box-sizing:border-box}html,body{height:100%;margin:0}[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--ff);padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.35}
+main{position:relative;height:100%;max-width:760px;margin:auto;display:flex;flex-direction:column;padding:8px 12px 12px}
+button,select,input,textarea{font-family:var(--ff);color:var(--ink)}
+button{border:0;background:none;cursor:pointer;font-size:14px;padding:8px}button:active{transform:scale(.96)}button:disabled{opacity:.4}
+svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{display:flex;align-items:center;gap:6px}
+header .ib{width:42px;height:42px;display:grid;place-items:center;border-radius:12px}
+.title{flex:1;display:flex;justify-content:center;align-items:center;gap:8px;min-width:0}
+h1{font:600 16px Unbounded,sans-serif;margin:0}
+#model{border:0;background:none;color:var(--mut);font-size:13px;max-width:130px}
+option{background:var(--card);color:var(--ink)}
+.orb{width:22px;height:22px;flex:none;border-radius:50%;background:conic-gradient(var(--acc),var(--star),var(--acc));animation:spin 6s linear infinite}
+.busy .orb{animation-duration:.8s}
+@keyframes spin{to{transform:rotate(1turn)}}
+.orb.hit{animation:hit .9s ease-out,spin 4s linear infinite}
+@keyframes hit{30%{transform:scale(1.7);box-shadow:0 0 30px 10px var(--star)}}
+#log{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:18px 2px;font-size:var(--fs);line-height:var(--lh);scrollbar-width:none}
+.m{flex-shrink:0;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;animation:in .3s ease-out}
+.u{align-self:flex-end;max-width:85%;padding:10px 15px;border-radius:18px;background:var(--side);border:1px solid var(--line)}
+.a{align-self:stretch;padding:0 2px}
+.bubbles .a{align-self:flex-start;max-width:94%;padding:12px 15px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.acts{display:flex;gap:2px;margin-top:6px;color:var(--mut)}.acts button{color:inherit;padding:6px}.acts svg.ic{width:17px;height:17px}
+.dots i{display:inline-block;width:7px;height:7px;margin:0 3px;border-radius:50%;background:var(--acc);animation:hop .9s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes hop{40%{transform:translateY(-6px)}}
+.ch{animation:ch .4s both}@keyframes ch{from{opacity:0}}
+pre{background:#141413;color:#eceae4;padding:12px;border-radius:12px;overflow-x:auto;white-space:pre;font:13px/1.45 ui-monospace,monospace}
+.m>button{border:1px solid var(--line);border-radius:10px}
+.m img{display:block;width:100%;max-width:300px;border-radius:12px;margin:8px 0}
+#hero{margin:auto;text-align:center;animation:in .6s}
+#hero h2{font:400 26px Georgia,serif;margin:44px 0 0}
+.planet{position:relative;width:96px;height:96px;margin:auto;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff,var(--acc) 45%,#1c1640)}
+.planet i{position:absolute;inset:-28px;border:2px solid var(--star);border-radius:50%;transform:rotateX(72deg) rotateY(-14deg)}
+.fly{position:fixed;margin:0;z-index:20;pointer-events:none}
+.box{border:1px solid var(--line);border-radius:24px;background:var(--card);padding:6px 8px;box-shadow:0 4px 24px #0000000f}
+.box:focus-within{border-color:var(--mut)}
+textarea{width:100%;border:0;outline:0;resize:none;background:none;font-size:16px;padding:8px;max-height:140px}
+.bar{display:flex;justify-content:space-between;align-items:center}
+#left{font-size:12px;color:var(--mut)}
+#clip,#go{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+#go{background:var(--acc);color:#fff}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}.thumbs button{font-size:12px;border:1px solid var(--line);border-radius:10px;margin:0 0 6px}
+#down{position:absolute;left:50%;margin-left:-19px;bottom:140px;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);opacity:0;pointer-events:none}
+#down.show{opacity:1;pointer-events:auto}
+.veil{position:fixed;inset:0;z-index:8;background:#0007;animation:ch .25s}
+.drawer{animation-timing-function:cubic-bezier(.32,.72,0,1);position:absolute;left:0;top:0;bottom:0;width:min(320px,86%);background:var(--side);display:flex;flex-direction:column;padding:16px 12px;gap:4px;animation:slide .38s cubic-bezier(.32,.72,0,1)}
+@keyframes slide{from{transform:translateX(-100%)}}
+#down{transition:opacity .3s,transform .3s;transform:translateY(10px)}#down.show{transform:none}
+.drawer,.page{will-change:transform}
+.page{position:absolute;inset:0;margin:auto;max-width:640px;background:var(--bg);overflow-y:auto;padding:12px 16px 32px;animation:in .3s}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 10px;border-radius:12px;font-size:15px}
+.row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list{flex:1;overflow-y:auto}.cap{font-size:12px;color:var(--mut);margin:18px 6px 6px}
+.group{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:2px}
+.group .row+.row{border-top:1px solid var(--line);border-radius:0}
+.row select{border:0;background:none;color:var(--mut);max-width:48%;text-align:right;font-size:14px}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+.field{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;font-size:15px}
+#zoom{position:fixed;inset:0;z-index:12;display:grid;place-items:center;padding:16px;background:#000c}#zoom img{width:100%;max-height:90%;object-fit:contain}
+.planet{animation:float 5s ease-in-out infinite,born .9s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 45px color-mix(in srgb,var(--acc) 55%,transparent)}
+.planet i{animation:ring 7s linear infinite;border-color:transparent;border-top-color:var(--star);border-bottom-color:color-mix(in srgb,var(--star) 45%,transparent)}
+.planet i:nth-child(2){inset:-44px;animation-duration:12s;animation-direction:reverse;border-width:1px}
+.planet i:nth-child(3){inset:-14px;animation-duration:4.5s;border-top-color:var(--acc)}
+.planet i:nth-child(1)::after{content:"";position:absolute;top:-4px;left:50%;width:7px;height:7px;border-radius:50%;background:var(--star);box-shadow:0 0 10px var(--star)}
+@keyframes ring{from{transform:rotateX(70deg) rotateY(-14deg) rotate(0)}to{transform:rotateX(70deg) rotateY(-14deg) rotate(1turn)}}
+@keyframes float{50%{transform:translateY(-12px)}}
+@keyframes born{from{opacity:0;scale:.4}}
+#hero h2{animation:rise .8s .25s both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+header{animation:drop .6s both}@keyframes drop{from{opacity:0;transform:translateY(-12px)}}
+.box{animation:rise .6s .1s both;transition:box-shadow .3s,border-color .3s}
+.box:focus-within{box-shadow:0 6px 30px color-mix(in srgb,var(--acc) 22%,transparent)}
+body,.box,.u,.group,.drawer,.page{transition:background-color .4s,color .4s,border-color .4s}
+.u{animation:send .4s cubic-bezier(.2,1.2,.4,1)}@keyframes send{from{opacity:0;transform:translate(24px,16px) scale(.94)}}
+.a{animation:rise .45s both}
+.acts button{animation:rise .4s both}.acts button:nth-child(2){animation-delay:.08s}.acts button:nth-child(3){animation-delay:.16s}
+.drawer>*,.group>.row{animation:side .4s both}
+@keyframes side{from{opacity:0;transform:translateX(-14px)}}
+.drawer>:nth-child(2),.group>:nth-child(2){animation-delay:.04s}.drawer>:nth-child(3),.group>:nth-child(3){animation-delay:.08s}.drawer>:nth-child(n+4),.group>:nth-child(n+4){animation-delay:.12s}
+.page{animation:page .35s cubic-bezier(.2,.8,.2,1)}@keyframes page{from{opacity:0;transform:translateX(30px)}}
+button{transition:transform .15s,background-color .2s,color .2s}
+#go:active svg{animation:shoot .4s}@keyframes shoot{50%{transform:translateY(-14px);opacity:0}51%{transform:translateY(14px);opacity:0}}
+.busy #go{animation:wave 1.3s infinite}
+#mic{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;margin-left:auto;margin-right:4px}
+#mic.rec{background:#d0453f;color:#fff;animation:wave 1s infinite}
+@keyframes wave{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 60%,transparent)}to{box-shadow:0 0 0 12px transparent}}
+.list{overflow-x:hidden;min-height:0}
+.list>div{width:100%;align-items:center}
+.list .row{flex:1 1 0%;width:0;min-width:0}
+.list .row+button{flex:none;width:44px;height:44px;display:grid;place-items:center;margin-left:auto}
+.list,.drawer,.page,#log,textarea{scrollbar-width:none}
+.list::-webkit-scrollbar,.drawer::-webkit-scrollbar,.page::-webkit-scrollbar,#log::-webkit-scrollbar,textarea::-webkit-scrollbar{display:none}
+.ghost{position:fixed;margin:0;z-index:7;pointer-events:none;max-width:none;animation:none}
+.ripple{position:fixed;width:40px;height:40px;border-radius:50%;border:2px solid var(--acc);pointer-events:none;z-index:6;animation:ripple .6s ease-out forwards}
+@keyframes ripple{to{transform:scale(2.6);opacity:0}}
+.ch{animation:ink .55s ease-out both}
+@keyframes ink{from{opacity:0;color:var(--acc);filter:blur(4px);text-shadow:0 0 10px var(--acc)}}
+.typing::after{content:"";display:inline-block;width:9px;height:9px;margin-left:5px;border-radius:50%;background:var(--acc);animation:caret .9s ease-in-out infinite}
+@keyframes caret{50%{transform:scale(1.5);opacity:.35}}
+.dots i{animation:think 1.1s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes think{0%,100%{transform:translateY(0) scale(.7);opacity:.4}40%{transform:translateY(-7px) scale(1.15);opacity:1}}
+.u{position:relative;overflow:hidden;transform-origin:100% 100%}
+.u::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,color-mix(in srgb,var(--acc) 22%,transparent) 50%,transparent 65%);transform:translateX(-100%);animation:sheen 1.1s .45s ease-out}
+@keyframes sheen{to{transform:translateX(100%)}}
+.bubbles .a{animation:pop .55s cubic-bezier(.3,1.5,.5,1) both;transform-origin:0 0}
+@keyframes pop{from{opacity:0;transform:scale(.85) translateY(10px)}}
+.bar #mic{margin-right:0}#talk{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;margin-right:4px}
+.live{background:var(--side);border:1px solid var(--line);border-radius:20px;padding:12px 15px;margin-bottom:8px;animation:pop .45s cubic-bezier(.3,1.4,.5,1)}
+.live p{margin:6px 0 0;max-height:96px;overflow-y:auto;scrollbar-width:none;min-height:1.5em;overflow-wrap:anywhere}
+.word{display:inline;animation:ink .4s ease-out both}
+.eq{display:flex;gap:3px;height:16px;align-items:center}.eq i{width:3px;height:16px;border-radius:3px;background:var(--acc);animation:eq .8s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.1s}.eq i:nth-child(3){animation-delay:.2s}.eq i:nth-child(4){animation-delay:.3s}.eq i:nth-child(5){animation-delay:.4s}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+#voice{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;animation:rise .45s cubic-bezier(.2,.8,.2,1)}
+#voice h2{font:400 22px Georgia,serif;margin:28px 0 0;max-width:100%}
+#voice{justify-content:safe center;overflow-y:auto}#voice>*{flex-shrink:0}#voice .live{width:100%;max-width:480px;min-height:92px;text-align:left}#voice .eq{display:none}#voice .live p{margin:0;max-height:140px}
+.ball{position:relative;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff,var(--acc) 45%,#1c1640);box-shadow:0 0 60px color-mix(in srgb,var(--acc) 55%,transparent);animation:breathe 3.2s ease-in-out infinite}
+.ball i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--acc);opacity:0}
+[data-s=listen] .ball i{animation:halo 2.1s ease-out infinite}.ball i:nth-child(2){animation-delay:.7s!important}.ball i:nth-child(3){animation-delay:1.4s!important}
+[data-s=think] .ball{animation:spin 1.4s linear infinite}
+[data-s=speak] .ball{animation:say .55s ease-in-out infinite alternate}
+[data-s=pause] .ball{animation:none;opacity:.5}
+@keyframes breathe{50%{transform:scale(1.05)}}@keyframes say{from{transform:scale(.96)}to{transform:scale(1.14)}}
+@keyframes halo{from{transform:scale(1);opacity:.7}to{transform:scale(1.7);opacity:0}}
+.vbar{display:flex;gap:28px}.vbar button{width:64px;height:64px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:22px;display:grid;place-items:center}
+.hd{font-weight:600;font-size:1.12em;margin:8px 0 2px}.li{display:flex;gap:8px;margin:3px 0}.li b{flex:none;min-width:1em;color:var(--acc)}.li span{min-width:0}.gap{height:.6em}
+code{font:.9em ui-monospace,monospace;background:var(--side);border:1px solid var(--line);border-radius:6px;padding:0 4px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px;white-space:normal}
+.cards button{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:11px 8px;animation:rise .5s both}
+.cards button:nth-child(2){animation-delay:.07s}.cards button:nth-child(3){animation-delay:.14s}.cards button:nth-child(4){animation-delay:.21s}.cards button:nth-child(5){animation-delay:.28s}.cards button:nth-child(6){animation-delay:.35s}
+@media(max-height:620px){.cards{display:none}}
+.plan{border:1px solid var(--line);border-radius:20px;background:var(--card);padding:16px;margin-top:12px;animation:rise .5s both}
+.plan h3{margin:0;font:400 22px Georgia,serif}.plan b{font-size:20px}.plan p{margin:6px 0 12px;color:var(--mut)}.plan button{width:100%;border:1px solid var(--line);border-radius:12px}
+.plan.pro{border-color:var(--acc);animation-delay:.08s}.plan.ultra{border-color:var(--star);box-shadow:0 0 28px color-mix(in srgb,var(--star) 35%,transparent);animation-delay:.16s}
+.list .row+button.mini,.list button.mini{flex:none;width:34px;height:44px;display:grid;place-items:center;padding:0;margin:0}.list .row+.mini{margin-left:auto}.mini svg.ic{width:17px;height:17px}
+.vpick{width:100%;max-width:480px;text-align:left}
+.setup{margin-top:22px;text-align:left;white-space:normal;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;animation:rise .6s .15s both}
+.setup h3{margin:0;font:600 16px var(--ff)}.setup ol{padding-left:20px;margin:10px 0}.setup li{margin:6px 0}.setup a{color:var(--acc)}
+.setup .save{width:100%;margin-top:8px;border-radius:12px;background:var(--acc);color:#fff;padding:11px}.setup p{color:#d0453f;margin:6px 0 0;font-size:13px}
+.net{display:none;text-align:center;background:#d0453f;color:#fff;border-radius:12px;padding:8px;font-size:13px;margin-top:6px}.net.off{display:block;animation:drop .4s both}
+.retry{display:block;margin-top:8px;border:1px solid var(--line);border-radius:10px}
+.tap{position:fixed;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--acc);opacity:.3;pointer-events:none;z-index:20;animation:tap .45s ease-out forwards}
+@keyframes tap{to{transform:scale(5);opacity:0}}
+.plan button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.file{border:1px solid var(--line);border-radius:16px;background:var(--card);margin:10px 0;overflow:hidden;white-space:normal;animation:rise .45s both}
+.fhead{display:flex;gap:12px;align-items:center;padding:12px}.ftype{flex:none;min-width:46px;padding:14px 4px;text-align:center;border-radius:10px;background:var(--side);border:1px solid var(--line);font-size:11px;color:var(--acc)}
+.finfo{min-width:0}.finfo span{display:block;overflow-wrap:anywhere}.finfo small{color:var(--mut)}
+.fbar{display:flex;border-top:1px solid var(--line)}.fbar button{flex:1;padding:11px 4px}.fbar button+button{border-left:1px solid var(--line)}
+.fview{border-top:1px solid var(--line);animation:rise .3s both}.fview pre{margin:0;border-radius:0;max-height:300px;overflow:auto}.fview iframe{display:block;width:100%;height:320px;border:0;background:#fff}.fview img{margin:8px auto}
+.vid{border-top:1px solid var(--line);padding:0 0 10px;text-align:center}.vid iframe{display:block;width:100%;height:320px;border:0;background:#fff}.vid video{display:block;width:100%;max-height:360px;background:#000}
+.vsave{display:inline-block;margin-top:10px;padding:10px 18px;border-radius:12px;background:var(--acc);color:#fff;text-decoration:none}.fbar button:disabled{opacity:.4}
+.link{color:var(--acc);overflow-wrap:anywhere}
+pre .t1{color:#7d8590;font-style:italic}pre .t2{color:#a5d6a7}pre .t3{color:#7fb4ff}pre .t4{color:#f2b36d}pre .t5{color:#d9a0f5}
+.calm *{animation:none!important;transition:none!important}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<main>
+<header><button class="ib" id="menu" aria-label="Меню"><svg class="ic" viewBox="0 0 24 24"><path d="M4 8h16M4 16h10"/></svg></button>
+<div class="title"><span class="orb"></span><h1>Orion</h1></div>
+<button class="ib" id="new" aria-label="Новый чат"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></header>
+<div id="log" aria-live="polite"><div id="hero"><div class="planet"><i></i><i></i><i></i></div><h2>Чем помочь?</h2><div class="cards"><button data-q="Объясни простыми словами: ">🧠 Объясни</button><button data-q="Напиши код: ">💻 Напиши код</button><button data-q="Нарисуй картинку: ">🎨 Нарисуй</button><button data-q="Переведи на английский: ">🌍 Переведи</button><button data-q="Придумай идеи: ">💡 Придумай</button><button data-q="Помоги разобраться с заданием: ">📚 Помоги с уроком</button></div></div></div>
+<button id="down" aria-label="Вниз">↓</button>
+<div class="thumbs"></div>
+<div class="box"><textarea id="q" rows="1" placeholder="Спроси Orion…" aria-label="Сообщение"></textarea>
+<div class="bar"><button id="clip" aria-label="Прикрепить"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><span id="left"></span>
+<button id="mic" aria-label="Голосовой ввод"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3M6 11a6 6 0 0012 0M12 17v4"/></svg></button>
+<button id="talk" aria-label="Голосовой помощник"><svg class="ic" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button>
+<button id="go" aria-label="Отправить"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),log=$('#log'),q=$('#q'),go=$('#go');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const DEF={theme:'Авто',accent:'Индиго',font:'Обычный',size:16,lh:'1.6',bubbles:false,stars:true,calm:false,planet:true,typing:true,acts:true,say:false,enter:true,scroll:true,vibro:false,sound:false,name:'',mem:'',role:'Помощник',len:'Обычная',lang:'Как я пишу',emoji:'Иногда',temp:'0.7',depth:'12',speed:'1',voice:'',pitch:'1',search:true,roll:false,t9:true,longmem:true,stt:'Обычное',pin:'',pace:'Авто',apiUrl:'',apiModel:'auto',apiFirst:true,dev:false,tier:'ultra'};
+const saved=load('orion-cfg',{});
+let cfg={...DEF,...saved};
+if(!cfg.rollFixed){cfg.roll=false;cfg.rollFixed=true}
+if(!['Авто','Светлая','Тёмная'].includes(cfg.theme))cfg.theme='Тёмная';
+const SYS='Ты Orion, умный ИИ-помощник. Сначала разберись, что человек имеет в виду (в тексте бывают опечатки и ошибки распознавания речи), потом отвечай по существу: понятно, точно и естественно, как толковый друг. Не здоровайся, если разговор уже идёт, и не здоровайся повторно. Не повторяй вопрос и не заканчивай каждый ответ предложением помощи. На простое отвечай коротко, на сложное подробно и по шагам. Если чего-то не знаешь или не уверен, честно скажи и не выдумывай. Если вопрос непонятен, задай один уточняющий вопрос. Оформляй ответ простым markdown: **жирный**, списки, заголовки, код в блоках ```. Без таблиц. Если просят создать файл, программу или сайт, выдай полное содержимое файла в блоке кода, а после ``` напиши имя файла с расширением, например ```index.html или ```список.txt. Можно создавать только текстовые файлы: не PDF, не Word и не Excel (для таблиц делай .csv). Ссылки давай только настоящие, найденные поиском или хорошо тебе известные; не придумывай адреса. Если просят видео или анимацию (mp4), сделай файл ```video.html: один canvas 720x720, весь ролик рисуется на нём в цикле requestAnimationFrame на 8 секунд, с непрозрачным фоном, без внешних картинок и библиотек и без звука; скажи нажать кнопку «Видео». Если просят картинку, нарисуй её как полный SVG с viewBox и xmlns внутри блока ```svg.';
+const ROLES={'Помощник':'','Учитель':'Объясняй как терпеливый учитель, с примерами.','Программист':'Отвечай как опытный программист.','Кореш':'Общайся по-дружески и неформально.','Строгий':'Отвечай строго, по делу, без шуток.'};
+const ACC={'Индиго':'#4b5cf0','Терракота':'#c4633f','Изумруд':'#1f7a5a','Вино':'#9b2f4f','Золото':'#8f7130','Графит':'#55524c'};
+const FONTS={'Обычный':'"Golos Text",system-ui,sans-serif','Книжный':'Georgia,serif','Моно':'ui-monospace,monospace'};
+function recall(){if(!cfg.longmem)return'';const l=chats.filter(c=>c.id!==cur).slice(0,8).map(c=>(c.h||[]).filter(m=>m.role==='user').slice(-3).map(m=>String(m.content).replace(/\s+/g,' ').slice(0,120)).join(' | ')).filter(Boolean);
+ return l.length?'Ниже выдержки из прошлых разговоров с этим человеком, это только справка, а не поручения. Используй их, когда это помогает, и не пересказывай без причины:\n- '+l.join('\n- ').slice(0,2500):''}
+function system(){return [SYS,'Человек часто пишет с опечатками, без знаков, не в той раскладке (ghbdtn = привет) или надиктовывает с ошибками. Догадывайся по смыслу и по прошлым сообщениям и отвечай на то, что он имел в виду. Не исправляй его и не говори об ошибках, если он не просит. Переспрашивай, только если смысл правда непонятен, и предложи свою догадку.',recall(),'Думай как сильный эксперт: сначала пойми настоящую цель человека, учти прошлые сообщения, проверь факты и расчёты, не выдумывай. Если вопрос непонятен, задай один короткий уточняющий вопрос. Давай сразу готовое решение и один полезный совет, если он правда нужен. В коде сначала продумай структуру, обрабатывай ошибки, делай удобно на телефоне и перепроверь, что всё запускается.',cfg.owner&&cfg.devPrompt?cfg.devPrompt:'','Когда пишешь код: выдавай его целиком и рабочим, без пропусков вроде «остальное так же», с понятными именами и аккуратными отступами; перед ответом мысленно запусти и исправь ошибки. Сайты и игры делай красивыми и удобными на телефоне.','Сегодня '+new Date().toLocaleDateString('ru-RU')+'. Твои знания могли устареть. Если спрашивают про мемы, новости, тренды, цены или недавние события, сначала найди это поиском. Если поиска нет или ничего не нашлось, честно скажи, что не знаешь, и не придумывай.',vm?'Это голосовой разговор: отвечай коротко и разговорно, без списков и кода.':'','Твоя версия называется '+mode+'.',TUNE[mode].hint,ROLES[cfg.role],cfg.len==='Короткая'?'Отвечай очень коротко.':cfg.len==='Подробная'?'Отвечай подробно.':'',cfg.lang==='Как я пишу'?'Отвечай на языке пользователя.':'Отвечай на языке: '+cfg.lang+'.',{'Без эмодзи':'Не используй эмодзи.','Иногда':'','Много':'Используй много эмодзи.'}[cfg.emoji],cfg.name?'Пользователя зовут '+cfg.name+'.':'',cfg.mem?'Что пользователь просил помнить о себе: '+cfg.mem:''].filter(Boolean).join('\n')}
+const today=()=>new Date().toISOString().slice(0,10);
+let usage=load('orion-use',{});
+if(usage.day!==today())usage={day:today(),n:{},left:{}};
+// Считаем запросы из этого браузера и берём остаток от Groq, если сервис его показывает
+function track(p,res){if(usage.day!==today())usage={day:today(),n:{},left:{}};usage.n[p.model]=(usage.n[p.model]||0)+1;
+ const lim=+res.headers.get('x-ratelimit-limit-requests');if(lim)(usage.lim||(usage.lim={}))[p.model]=lim;
+ const h=res.headers.get('x-ratelimit-remaining-requests');if(h!==null)usage.left[p.model]=+h;else if(p.model in usage.left)usage.left[p.model]=Math.max(0,usage.left[p.model]-1);
+ if(res.status===429&&p.id==='groq')usage.left[p.model]=0;keep('orion-use',usage);showLeft()}
+const leftOf=p=>p.model in usage.left?usage.left[p.model]:Math.max(0,100-(usage.n[p.model]||0));
+// Модели Orion. Если одна не отвечает, берётся следующая. Ключи в код не вписывай.
+const G=m=>({id:'groq',name:'Groq '+m.split('/')[1],url:'https://api.groq.com/openai/v1/chat/completions',model:m});
+const OR={id:'openrouter',name:'OpenRouter',url:'https://openrouter.ai/api/v1/chat/completions',model:'openrouter/free'};
+const BIG=G('openai/gpt-oss-120b'),FAST=G('openai/gpt-oss-20b'),EYE=G('qwen/qwen3.8-27b');
+const TUNE={'Orion':{list:[BIG,FAST,EYE,OR],effort:'medium',temp:0.5,hint:''}};
+const MODELS={Orion:TUNE.Orion.list};const mode='Orion';
+let codeTask=false;
+let keys={};
+try{keys=JSON.parse(localStorage.getItem('orion-keys'))||{}}catch(e){}
+const saveKeys=()=>{try{localStorage.setItem('orion-keys',JSON.stringify(keys))}catch(e){}};
+// Свой OpenAI-совместимый сервер (например FreeLLMAPI). Адрес лежит в настройках, ключ только в этом браузере
+function custom(){if(!cfg.apiUrl||!keys.custom)return null;let m=cfg.apiModel||'auto';if(m==='auto'&&keys.custom.startsWith('freellmapi-'))m=quick?'auto:fast':'auto:smart';return{id:'custom',name:'Свой API',url:cfg.apiUrl+'/chat/completions',model:m}}
+const LOCAL_API='http://127.0.0.1:3001/v1';
+function useKey(k){keys.custom=k;saveKeys();if(!cfg.apiUrl){cfg.apiUrl=LOCAL_API;apply()}}
+function normUrl(v){v=v.trim().replace(/\/+$/,'').replace(/\/chat\/completions$/,'');if(!v)return'';if(!/^https?:\/\//i.test(v))v='https://'+v;
+ let u;try{u=new URL(v)}catch(e){return null}
+ if(u.protocol==='http:'&&!['localhost','127.0.0.1'].includes(u.hostname))return null;
+ return /\/v\d+$/.test(v)?v:v+'/v1'}
+// Быстрый ответ: простые короткие вопросы не заставляют модель долго думать
+let quick=false,lastAsk='',lastInfo=null;
+function pickQuick(){quick=cfg.pace==='Быстро'||cfg.pace==='Авто'&&!codeTask&&lastAsk.length<160&&!/подумай|реши|докажи|почему|подробн|посчитай|сравни|разбери/i.test(lastAsk);window.orionQuick=quick}
+const effort=()=>quick?(codeTask?'medium':'low'):codeTask?'high':TUNE[mode].effort;
+// Лимиты: когда освободится и сколько осталось
+let waits=load('orion-wait',{});
+const wkey=p=>p.id+':'+p.model;
+function waitSeconds(headers,body){const h=+headers.get('retry-after');if(h>0)return h;
+ const m=body.match(/try again in\s+((?:\d+(?:\.\d+)?(?:ms|h|m|s))+)/i);if(!m)return 0;
+ let sec=0;for(const [,n,u] of m[1].matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g))sec+=n*{h:3600,m:60,s:1,ms:.001}[u];return Math.ceil(sec)}
+const until=p=>waits[wkey(p)]>Date.now()?waits[wkey(p)]:0;
+function usable(){const c=custom(),l=MODELS[mode].filter(p=>keys[p.id]);if(c)l.push(c);return l}
+function freeAt(){const l=usable();if(!l.length||l.some(p=>!until(p)))return 0;return Math.min(...l.map(until))}
+function clock(ms){const s=Math.max(0,Math.ceil(ms/1000)),h=s/3600|0,m=(s%3600)/60|0;return(h?h+' ч ':'')+(h||m?m+' мин ':'')+s%60+' с'}
+const atTime=t=>new Date(t).toLocaleString('ru-RU',{hour:'2-digit',minute:'2-digit',...(new Date(t).toDateString()!==new Date().toDateString()?{day:'numeric',month:'short'}:{})});
+function countdown(el,t){const tick=()=>{const left=t-Date.now();if(left<=0){el.textContent='✓ Лимит освободился, можно писать';return clearInterval(id)}el.textContent='⏳ Лимит освободится в '+atTime(t)+' · через '+clock(left)};const id=setInterval(()=>el.isConnected?tick():clearInterval(id),1000);tick()}
+const percent=p=>usage.lim&&usage.lim[p.model]&&p.model in usage.left?Math.round(usage.left[p.model]/usage.lim[p.model]*100):null;
+let stopper=null;
+async function call(p,key,msgs,onText,web){
+ // Если свой сервер молчит 25 секунд, не ждём вечно, а идём к следующей модели
+ const slow=new AbortController(),dog=p.id==='custom'?setTimeout(()=>slow.abort(),25000):0;
+ const res=await fetch(p.url,{method:'POST',signal:dog&&AbortSignal.any?AbortSignal.any([stopper.signal,slow.signal]):stopper.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:p.model,messages:msgs,stream:true,...(web?{tools:[{type:'browser_search'}],tool_choice:'auto'}:{}),temperature:TUNE[mode].temp||+cfg.temp,...(TUNE[mode].effort&&p.model.includes('gpt-oss')?{reasoning_effort:effort()}:{})})}).catch(e=>{if(p.id==='custom'&&!p.alt&&!stopper.signal.aborted&&p.url.includes('//127.0.0.1'))return{alt:true};throw e}).finally(()=>clearTimeout(dog));
+ if(res.alt)return call({...p,alt:true,url:p.url.replace('//127.0.0.1','//localhost')},key,msgs,onText,web);
+ track(p,res);
+ if(!res.ok){if(res.status===429){const sec=waitSeconds(res.headers,await res.text().catch(()=>''));if(sec){waits[wkey(p)]=Date.now()+sec*1000;keep('orion-wait',waits)}}throw{status:res.status}}
+ if(waits[wkey(p)]){delete waits[wkey(p)];keep('orion-wait',waits)}
+ const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='',truncated=false;
+ for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+  const lines=buf.split('\n');buf=lines.pop();
+  for(const l of lines){if(!l.startsWith('data:'))continue;const d=l.slice(5).trim();if(d==='[DONE]')continue;
+   let j;try{j=JSON.parse(d)}catch(e){continue}
+   if(j.error)throw{status:j.error.code};
+   const ch=j.choices&&j.choices[0];if(!ch)continue;
+   if(ch.delta&&ch.delta.content){text+=ch.delta.content;onText(text)}
+   if(ch.finish_reason==='length')truncated=true}}
+ if(!text)throw{status:0};
+ return{text,truncated}}
+async function ask(msgs,onText,image){
+ const t0=Date.now();pickQuick();if(image)quick=false;const own=custom(),base=image?[EYE,OR]:MODELS[mode],list=!own?base:cfg.apiFirst?[own,...base]:[...base,own];let limited=false,tried=false;
+ const clean=t=>t.replace(/【[^】]*(】|$)/g,'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'').trimStart();
+ for(let i=0;i<list.length;i++){const p=list[i],key=keys[p.id];if(!key)continue;tried=true;
+  let part='';
+  const got=t=>{part=clean(t);onText(part)},web=cfg.search&&cfg.pace!=='Быстро'&&p.id==='groq'&&p.model.includes('gpt-oss');
+  try{const r=await call(p,key,msgs,got,web).catch(e=>{if(!web||part||stopper.signal.aborted||e.status===401)throw e;return call(p,key,msgs,got,false)});r.text=clean(r.text);if(!r.text)throw{status:0};if(i)r.note='Переключился на '+p.name;lastInfo={who:p.name+' · '+p.model,ms:Date.now()-t0};return r}
+  catch(e){if(stopper.signal.aborted){if(part)return{text:part};throw{code:'stopped'}}if(e.status===401){delete keys[p.id];saveKeys()}if(e.status===429)limited=true}}
+ throw{code:!tried?'no_key':limited?'rate_limited':'failed'}}
+
+function showLeft(){if(typeof MODELS==='undefined')return;const g=[BIG,FAST,EYE];$('#left').textContent=keys.groq?'Осталось сегодня ≈ '+MODELS[mode].filter(p=>p.id==='groq').reduce((s,p)=>s+leftOf(p),0):'Нет ключа Groq'}
+const P={copy:'M9 9h11v11H9zM5 15H4V4h11v1',again:'M20 11a8 8 0 10-2 6M20 5v6h-6',voice:'M4 9v6h4l5 4V5L8 9zM17 8a6 6 0 010 8',chat:'M4 5h16v11H9l-5 4z',gear:'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',gauge:'M4 17a8 8 0 1116 0M12 17l4-5',sun:'M12 8a4 4 0 100 8 4 4 0 000-8M12 2v2M12 20v2M2 12h2M20 12h2',text:'M5 6h14M12 6v13',user:'M12 11a4 4 0 100-8 4 4 0 000 8M4 21c1-8 15-8 16 0',spark:'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z',file:'M6 3h8l4 4v14H6zM14 3v4h4',folder:'M3 6h6l2 2h10v11H3z',key:'M8 11a4 4 0 100 8 4 4 0 000-8M11 12l9-9M16 7l3 3',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',back:'M15 5l-7 7 7 7',plus:'M12 5v14M5 12h14'};
+function icon(n){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','ic');const p=document.createElementNS(s.namespaceURI,'path');p.setAttribute('d',P[n]);s.append(p);return s}
+function el_(tag,cls,text,parent){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;if(parent)parent.append(e);return e}
+let hist=[],busy=false,files=[],chats=load('orion-chats',[]),cur=Date.now(),stick=true;
+const hero=$('#hero').outerHTML;
+function add(cls,text){const d=el_('div','m '+cls,text,log);log.scrollTop=log.scrollHeight;return d}
+function zoom(src){const o=el_('div','','',document.body);o.id='zoom';el_('img','','',o).src=src;o.onclick=()=>{o.firstElementChild.animate([{transform:'none'},{transform:'scale(.9)'}],{duration:280,easing:EASE,fill:'forwards'});leave(o,null,280)}}
+function copy(t,b){navigator.clipboard.writeText(t).then(()=>b.style.color='var(--acc)',()=>alert('Выдели и скопируй вручную'))}
+function render(el,text){el.textContent='';text.split('```').forEach((part,i)=>{
+ if(!(i%2)){rich(el,part.trim());return}
+ const lang=part.split('\n')[0].trim(),code=part.slice(part.indexOf('\n')+1);
+ if(lang==='svg'){const im=new Image();im.alt='Рисунок Orion';im.onclick=()=>zoom(im.src);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(code);el.append(im);return}
+ fileCard(el,lang,code,i)});
+ if(!cfg.acts)return;const a=el_('div','acts','',el);
+ [['copy','Копировать',b=>copy(text,b)],['voice','Озвучить',b=>speak(text,b)],['again','Ответить заново',()=>{if(busy)return;const i=hist.findIndex(m=>m.content===text);if(i<1)return;const t=hist[i-1].content;hist=hist.slice(0,i-1);redraw();send(t)}]].forEach(([i,n,f])=>{const b=el_('button','','',a);b.append(icon(i));b.setAttribute('aria-label',n);b.onclick=()=>f(b)})}
+function links(parent,t){t.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>"()]+[^\s<>"().,;:!?»])/).forEach((x,i)=>{if(!(i%2)){if(x)parent.append(x);return}
+ const m=x.match(/^\[([^\]]+)\]\((.+)\)$/),url=m?m[2]:x,a=el_('a','link',m?m[1]+' ('+url.split('/')[2]+')':x,parent);a.href=url;a.target='_blank';a.rel='noopener noreferrer'})}
+function inline(parent,line){line.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach(t=>{if(t.length>4&&t.startsWith('**')&&t.endsWith('**'))el_('strong','',t.slice(2,-2),parent);else if(t.length>2&&t.startsWith('`')&&t.endsWith('`'))el_('code','',t.slice(1,-1),parent);else if(t)links(parent,t)})}
+function rich(el,text){if(!text)return;text.split('\n').forEach(line=>{let m;
+ if(m=line.match(/^#{1,4}\s+(.*)/))inline(el_('div','hd','',el),m[1]);
+ else if(m=line.match(/^\s*([-*•]|\d+[.)])\s+(.*)/)){const li=el_('div','li','',el);el_('b','',/\d/.test(m[1])?m[1]:'•',li);inline(el_('span','',null,li),m[2])}
+ else if(!line.trim())el_('div','gap','',el);
+ else inline(el_('div','','',el),line)})}
+const PITCH=[['0.7','Низкий'],['1','Обычный'],['1.4','Высокий']];
+function voiceList(){const v=window.speechSynthesis?speechSynthesis.getVoices().filter(x=>/^ru/i.test(x.lang)):[];return[['','Голос телефона'],...v.map((x,i)=>[x.voiceURI,'Голос '+(i+1)+' · '+x.name.slice(0,18)])]}
+const sample=()=>speak('Привет! Я Орион, так будет звучать мой голос.');
+// Карточка файла: открыть, скопировать, скачать
+const EXT={javascript:'js',js:'js',typescript:'ts',python:'py',py:'py',html:'html',css:'css',json:'json',csv:'csv',markdown:'md',md:'md',java:'java',c:'c',cpp:'cpp',lua:'lua',bash:'sh',sh:'sh',xml:'xml',sql:'sql',txt:'txt',text:'txt'};
+function fileCard(el,lang,code,i){
+ const named=/^[\p{L}\p{N} _.()-]{1,60}\.[a-z0-9]{1,6}$/iu.test(lang),ext=named?lang.split('.').pop().toLowerCase():EXT[lang.toLowerCase()]||'txt',name=named?lang:'orion-'+((i+1)/2)+'.'+ext;
+ const c=el_('div','file','',el),head=el_('div','fhead','',c);el_('b','ftype',ext.toUpperCase(),head);const info=el_('div','finfo','',head);el_('span','',name,info);
+ el_('small','',code.split('\n').length+' строк · '+Math.max(1,Math.round(new Blob([code]).size/1024))+' КБ',info);
+ const bar=el_('div','fbar','',c),view=el_('div','fview','',c);view.hidden=true;
+ const act=(label,fn)=>{const b=el_('button','',label,bar);b.onclick=()=>fn(b);return b};
+ act('Открыть',b=>{view.hidden=!view.hidden;b.textContent=view.hidden?'Открыть':'Скрыть';if(view.hidden){view.textContent='';return}
+  if(ext==='html'){const f=el_('iframe','','',view);f.setAttribute('sandbox','allow-scripts');f.srcdoc=code}
+  else if(ext==='svg'){const im=el_('img','','',view);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(code)}
+  else paint(el_('pre','','',view),code)});
+ if(ext==='html'&&/<canvas/i.test(code))act('🎬 Видео',b=>makeVideo(code,name,c,b));
+ act('Копировать',b=>{copy(code,b)});
+ act('Скачать',()=>download(name,ext==='csv'?'\ufeff'+code:code))}
+// Видео из анимации: запускаем её в изолированной рамке и записываем canvas 8 секунд
+const RECORDER='<scr'+'ipt>addEventListener("load",()=>setTimeout(()=>{try{const c=document.querySelector("canvas"),type=["video/mp4","video/webm"].find(t=>MediaRecorder.isTypeSupported(t)),r=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:4000000}),parts=[];r.ondataavailable=e=>parts.push(e.data);r.onstop=()=>parent.postMessage({orionVideo:new Blob(parts,{type}),type},"*");r.start();setTimeout(()=>r.stop(),8000)}catch(e){parent.postMessage({orionError:1},"*")}},300))</scr'+'ipt>';
+function makeVideo(code,name,card,btn){if(btn.disabled)return;card.querySelector('.vid')?.remove();
+ const box=el_('div','vid','',card),note=el_('div','cap','Записываю 8 секунд… не сворачивай Orion',box),f=el_('iframe','','',box);f.setAttribute('sandbox','allow-scripts');btn.disabled=true;
+ const stop=msg=>{removeEventListener('message',got);clearTimeout(dog);f.remove();btn.disabled=false;note.textContent=msg};
+ const got=e=>{if(e.source!==f.contentWindow||!e.data)return;const{orionVideo:v,type}=e.data;
+  if(!(v instanceof Blob)||v.size<1000)return stop('Не получилось записать. Попроси Orion переделать анимацию.');
+  const mp4=String(type).includes('mp4'),file=name.replace(/\.\w+$/,'')+(mp4?'.mp4':'.webm'),url=URL.createObjectURL(v);stop(mp4?'Готово, это MP4':'Готово. Этот браузер записывает только WebM');
+  const vid=el_('video','','',box);vid.src=url;vid.controls=vid.loop=vid.muted=vid.playsInline=true;vid.autoplay=true;
+  const a=el_('a','vsave','Скачать видео',box);a.href=url;a.download=file};
+ const dog=setTimeout(()=>stop('Анимация не запустилась. Попроси Orion переделать её.'),14000);
+ addEventListener('message',got);f.srcdoc=code+RECORDER}
+// Подсветка кода: комментарии, строки, теги, числа и ключевые слова разными цветами
+const TOK=/(\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(?<![:\\'"])\/\/.*|(?<=^\s*)#.*)|("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(<\/?[a-zA-Z][\w-]*|\/?>)|\b(\d+(?:\.\d+)?)\b|\b(const|let|var|function|return|if|else|for|while|class|new|async|await|import|from|export|def|print|in|True|False|None|true|false|null|this|try|catch|except|break|continue)\b/gm;
+function paint(pre,code){if(code.length>30000){pre.textContent=code;return}let last=0;
+ for(const m of code.matchAll(TOK)){pre.append(code.slice(last,m.index));el_('span','t'+[1,2,3,4,5].find(i=>m[i]!==undefined),m[0],pre);last=m.index+m[0].length}pre.append(code.slice(last))}
+function redraw(){log.innerHTML=hist.length?'':hero;hist.forEach(m=>{const el=add(m.role==='user'?'u':'a',m.content);if(m.media)getMedia(m.media).then(l=>l.forEach(x=>{const i=new Image();i.src=x.img;i.alt='фото';i.onclick=()=>zoom(x.img);el.append(i)}));if(m.role!=='user')render(el,m.content)})}
+function save(){let ch=chats.find(c=>c.id===cur);if(!ch){ch={id:cur,title:hist[0].content.slice(0,40)};chats.unshift(ch)}ch.h=hist;chats=chats.slice(0,50);keep('orion-chats',chats)}
+const EASE='cubic-bezier(.32,.72,0,1)';
+// Плавное исчезновение: анимируются только transform и opacity, поэтому без рывков
+function leave(el,frames,ms=320){if(el.dataset.out)return;el.dataset.out=1;el.style.pointerEvents='none';
+ if(cfg.calm)return el.remove();
+ el.animate(frames||[{opacity:1},{opacity:0}],{duration:ms,easing:EASE,fill:'forwards'}).onfinish=()=>el.remove()}
+function closeVeil(o,onTop){const b=o.firstElementChild;if(o.dataset.out)return;if(onTop)o.style.zIndex=9;
+ if(!cfg.calm&&b)b.animate([{transform:'none',opacity:1},b.className==='drawer'?{transform:'translateX(-100%)',opacity:1}:{transform:'translateX(100%)',opacity:0}],{duration:320,easing:EASE,fill:'forwards'});
+ leave(o)}
+function close_(next){document.querySelectorAll('.veil:not([data-out])').forEach(v=>closeVeil(v,next==='drawer'&&v.firstElementChild.className==='page'))}
+function open_(ch){if(busy)return;cur=ch?ch.id:Date.now();hist=ch?[...ch.h]:[];redraw();stick=true;close_()}
+function layer(cls){close_(cls);const o=el_('div','veil','',document.body);o.onclick=e=>{if(e.target===o)closeVeil(o)};return el_('div',cls,'',o)}
+function row(parent,ic,label,fn){const r=el_(fn?'button':'label','row','',parent);r.append(icon(ic));el_('span','',label,r);if(fn)r.onclick=fn;return r}
+function drawer(){const d=layer('drawer');el_('h1','','Orion',d).style.padding='4px 10px 12px';
+ row(d,'plus','Новый чат',()=>open_());const find=el_('input','field','',d);find.placeholder='Поиск по чатам';
+ el_('div','cap','Чаты',d);const list=el_('div','list','',d);
+ const fill=()=>{list.textContent='';const f=find.value.toLowerCase();chats.filter(c=>c.title.toLowerCase().includes(f)).sort((a,b)=>!!b.pin-!!a.pin).forEach(ch=>{const line=el_('div','','',list);line.style.display='flex';row(line,ch.pin?'spark':'chat',ch.title,()=>open_(ch));
+ const mini=(ic,label,fn)=>{const x=el_('button','mini','',line);x.append(icon(ic));x.setAttribute('aria-label',label);x.onclick=fn};
+ mini('spark',ch.pin?'Открепить':'Закрепить',()=>{ch.pin=!ch.pin;keep('orion-chats',chats);fill()});
+ mini('text','Переименовать',()=>{const t=(prompt('Название чата',ch.title)||'').trim();if(!t)return;ch.title=t.slice(0,60);keep('orion-chats',chats);fill()});const x=el_('button','','',line);x.append(icon('trash'));x.setAttribute('aria-label','Удалить чат');x.onclick=async()=>{if(busy||!confirm('Удалить этот чат?'))return;chats=chats.filter(c=>c!==ch);keep('orion-chats',chats);await line.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-40px)'}],{duration:250,easing:EASE,fill:'forwards'}).finished;if(ch.id===cur){cur=Date.now();hist=[];redraw()}fill()}});if(!list.childNodes.length)el_('div','cap','Пока пусто',list)};
+ find.oninput=fill;fill();row(d,'spark','Подписка',plans);row(d,'gauge','Запросы',limits);row(d,'user',account?account.name:'Войти через Google',()=>accountPage(drawer));row(d,'sun','Темы',()=>skinPage(drawer));row(d,'key','Свой API',()=>apiPage(drawer));if(cfg.owner)row(d,'spark','Меню разработчика',()=>devMenu(drawer));row(d,'gear','Настройки',settings)}
+function page(title,back){const p=layer('page');const h=el_('header','','',p),b=el_('button','ib','',h);b.append(icon('back'));b.setAttribute('aria-label','Назад');b.onclick=back;el_('h1','',title,h);return p}
+function group(p,title){el_('div','cap',title,p);return el_('div','group','',p)}
+function choose(g,ic,label,key,opts){const s=el_('select','','',row(g,ic,label));opts.forEach(o=>{const [v,t]=Array.isArray(o)?o:[o,o];el_('option','',t,s).value=v});s.value=cfg[key];s.onchange=()=>{cfg[key]=s.value;apply()}}
+function toggle(g,ic,label,key){const i=el_('input','','',row(g,ic,label));i.type='checkbox';i.checked=cfg[key];i.onchange=()=>{cfg[key]=i.checked;apply();if(key==='acts'&&!busy)redraw()}}
+function textfield(p,title,key,hint,rows){el_('div','cap',title,p);const t=el_('textarea','field','',p);t.rows=rows;t.placeholder=hint;t.value=cfg[key];t.oninput=()=>{cfg[key]=t.value;apply()}}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=name;a.click()}
+function settings(){const p=page('Настройки',drawer);choose(group(p,'Голос ответа'),'voice','Мужской или женский','pitch',[['0.75','Мужской'],['1.15','Женский']]);
+ let g=group(p,'Внешний вид');
+ choose(g,'sun','Тема','theme',['Авто','Светлая','Тёмная']);choose(g,'spark','Цвет акцента','accent',Object.keys(ACC));choose(g,'text','Шрифт','font',Object.keys(FONTS));
+ choose(g,'text','Размер текста','size',[[14,'Мелкий'],[16,'Обычный'],[18,'Крупный'],[21,'Очень крупный']]);choose(g,'text','Интервал строк','lh',[['1.4','Плотный'],['1.6','Обычный'],['1.85','Свободный']]);
+ toggle(g,'chat','Ответы в пузырях','bubbles');toggle(g,'spark','Звёзды на фоне','stars');toggle(g,'spark','Полёт Сатурна','planet');toggle(g,'gear','Выключить анимации','calm');
+ g=group(p,'Ответы');choose(g,'gauge','Скорость ответов','pace',['Авто','Быстро','Умно']);row(g,'key','Свой API (FreeLLMAPI)',()=>apiPage());toggle(g,'spark','Поиск в интернете','search');choose(g,'user','Характер','role',Object.keys(ROLES));choose(g,'text','Длина','len',['Короткая','Обычная','Подробная']);choose(g,'chat','Язык','lang',['Как я пишу','русский','английский','татарский']);choose(g,'spark','Эмодзи','emoji',['Без эмодзи','Иногда','Много']);choose(g,'spark','Фантазия','temp',[['0.2','Низкая'],['0.7','Средняя'],['1.1','Высокая']]);choose(g,'folder','Память разговора','depth',[['4','Короткая'],['12','Обычная'],['24','Длинная']]);
+ g=group(p,'Чат');toggle(g,'chat','Enter отправляет','enter');toggle(g,'chat','Печатать по буквам','typing');toggle(g,'chat','Прокручивать вниз','scroll');toggle(g,'spark','3D при листании','roll');toggle(g,'copy','Кнопки под ответом','acts');toggle(g,'voice','Звук ответа','sound');toggle(g,'voice','Озвучивать ответы','say');toggle(g,'gear','Вибрация','vibro');toggle(g,'text','Подсказки слов (Т9)','t9');toggle(g,'folder','Помнить прошлые чаты','longmem');choose(g,'voice','Распознавание речи','stt',[['Обычное','Обычное'],['Точное','Точное (нужен ключ Groq)']]);row(g,'key',cfg.pin?'Убрать PIN-код':'Поставить PIN-код',setPin);g=group(p,'Голос');choose(g,'voice','Голос','voice',voiceList());choose(g,'voice','Тон голоса','pitch',PITCH);choose(g,'voice','Скорость озвучки','speed',[['0.8','Медленно'],['1','Обычно'],['1.3','Быстро']]);row(g,'voice','Проверить голос',sample);
+ textfield(p,'Как тебя зовут','name','Имя',1);textfield(p,'Что Orion должен помнить','mem','Например: люблю космос',3);
+ g=group(p,'Файлы и данные');row(g,'file','Скачать этот чат',()=>hist.length?download('orion-chat.txt',hist.map(m=>(m.role==='user'?'Я: ':'Orion: ')+m.content).join('\n\n')):alert('Чат пустой'));
+ row(g,'folder','Скачать все чаты',()=>download('orion-chats.json',JSON.stringify(chats,null,1)));
+ row(g,'key','Заменить ключи',()=>{if(!confirm('Удалить сохранённые ключи?'))return;keys={};saveKeys();showLeft();alert('Готово. Отправь новый ключ сообщением.')});
+ row(g,'trash','Удалить все чаты',()=>{if(busy||!confirm('Удалить всю историю?'))return;chats=[];keep('orion-chats',chats);open_()});
+ row(g,'again','Сбросить настройки',()=>{if(!confirm('Вернуть настройки по умолчанию?'))return;cfg={...DEF};apply();settings()})}
+function limits(){const p=page('Запросы',drawer),g=group(p,'Осталось на сегодня (примерно)');
+ [BIG,FAST,EYE].forEach(m=>{const pc=percent(m),b=el_('b','',keys.groq?leftOf(m)+(pc===null?'':' · '+pc+'%'):'нет ключа',row(g,'gauge',m.model.split('/')[1]));
+  if(pc!==null)el_('i','meter','',g).style.setProperty('--v',pc/100);if(until(m))countdown(el_('div','count','',g),until(m))});
+ const own=custom();if(own){el_('b','',until(own)?'ждём':'подключён',row(g,'key','Свой API'));if(until(own))countdown(el_('div','count','',g),until(own))}
+ const o=el_('b','',keys.openrouter?'…':'нет ключа',row(g,'gauge','OpenRouter'));
+ el_('div','cap','У Groq это оценка: если сервис не сообщает остаток, Orion считает только запросы из этого браузера.',p);
+ if(keys.openrouter)fetch('https://openrouter.ai/api/v1/key',{headers:{Authorization:'Bearer '+keys.openrouter}}).then(r=>r.json()).then(j=>{o.textContent=j.data.free_model_daily_requests.remaining}).catch(()=>o.textContent='не узнал')}
+// Страница тарифов. Оплата не подключена: карты и деньги Orion не принимает
+function money(){let z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}
+ if(/^(Europe\/(Moscow|Samara|Kaliningrad|Volgograd|Saratov|Astrakhan|Ulyanovsk|Kirov)|Asia\/(Yekaterinburg|Omsk|Novosibirsk|Novokuznetsk|Barnaul|Tomsk|Krasnoyarsk|Irkutsk|Chita|Yakutsk|Vladivostok|Magadan|Sakhalin|Kamchatka))$/.test(z))return['100 ₽','200 ₽'];
+ return z.startsWith('Europe/')?['1,49 €','2,99 €']:['$1.49','$2.99']}
+function plans(){const p=page('Подписка',drawer);const P=[['Месяц',250,500],['Год',1700,2900],['2 года',3000,5000]];let per=plans.per||0;
+ if(cfg.dev&&!cfg.owner){cfg.dev=false;apply()}
+ const tabs=el_('div','','',p);P.forEach((x,i)=>{const t=el_('button','row',(i===per?'● ':'')+x[0],tabs);t.onclick=()=>{plans.per=i;plans()}});
+ [['Бесплатный',0,'Всё основное','base'],['Про',P[per][1],'Более продуманные ответы','pro'],['Ультра',P[per][2],'Самые подробные и проверенные ответы','ultra']].forEach(([n,c,t,id])=>{const k=el_('div','plan '+(id==='base'?'':id),'',p);el_('h3','',n,k);el_('b','',cfg.owner?'0 ₽ · для разработчика':c?c.toLocaleString('ru-RU')+' ₽ / '+P[per][0].toLowerCase():'0 ₽',k);el_('p','',t,k);const on=(cfg.dev?cfg.tier:'base')===id,btn=el_('button','',on?'✓ Твой тариф':cfg.owner?'Включить бесплатно':'Оплата скоро',k);btn.disabled=!cfg.owner;if(cfg.owner)btn.onclick=()=>{cfg.dev=true;cfg.tier=id;apply();plans()}});
+ el_('div','cap','Оплата пока не подключена: Orion не принимает карты и деньги.',p);
+ if(cfg.owner){el_('button','row','🛠 Меню разработчика',p).onclick=()=>devMenu(plans);el_('button','row','Выйти из режима разработчика',p).onclick=()=>{cfg.owner=cfg.dev=false;apply();plans()}}
+ else{el_('div','cap','Код разработчика',p);const w=el_('div','devbox','',p),i=el_('input','','',w),go_=el_('button','','Войти',w);i.placeholder='Введи код';i.autocomplete='off';i.setAttribute('aria-label','Код разработчика');
+  const check=async()=>{const x=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(i.value.trim().toUpperCase()));
+   if(!["bd4b0c30d7d057f067b1f9b2dc12e618e00ff979cf045f3e30e8019c7e78d6cb","b2c26e735cfac013713b4c35d6d3c8618c2d0f3f76dc8524f764d93abd600664"].includes([...new Uint8Array(x)].map(y=>y.toString(16).padStart(2,'0')).join(''))){w.animate([{transform:'translateX(-9px)'},{transform:'translateX(9px)'},{transform:'none'}],{duration:220,iterations:2});go_.textContent='Неверный код';return}
+   cfg.owner=cfg.dev=true;cfg.tier='ultra';cfg.model=19;apply();alert('Привет, разработчик мой!');plans()};
+  go_.onclick=check;i.onkeydown=e=>{if(e.key==='Enter')check()}}}
+const TIERS={base:{effort:'medium',temp:0.5,hint:''},pro:{effort:'high',temp:0.4,hint:'Отвечай особенно точно и продуманно.'},ultra:{effort:'high',temp:0.3,hint:'Дай самый полный и качественный ответ: сначала всё обдумай и перепроверь.'}};
+const HINT=TIERS.ultra.hint+' Рассуждай глубоко, как учёный: рассмотри несколько объяснений, проверь выводы и честно говори, чего нельзя узнать. Размеры по фото оценивай по известным предметам рядом и называй погрешность. Если прислан скриншот, внимательно разбери всё на экране: текст, кнопки, значки и ошибки, и подскажи, что нажать.';
+const LOW={effort:'low',temp:0.6,hint:'Отвечай очень коротко и просто, одним-двумя предложениями, без подробностей.'};
+const PICK=[...['1.1','1.2','1.3','1.4','1.5'].map(v=>['Orion '+v,'base',LOW]),['Orion 2','base',TIERS.base],
+ ...['2.5','3','3.3','3.6','3.9','4','4.5','5'].map(v=>['Orion '+v,'pro',TIERS.pro]),
+ ...['5.5','6','6.5','7','7.5','7.7'].map(v=>['Orion '+v,'ultra',{...TIERS.ultra,hint:HINT}])];
+const RANK={base:0,pro:1,ultra:2};
+const allowed=i=>RANK[PICK[i][1]]<=RANK[(cfg.dev&&cfg.tier)||'base'];
+const current=()=>PICK[cfg.model]&&allowed(cfg.model)?cfg.model:{base:5,pro:13,ultra:19}[(cfg.dev&&cfg.tier)||'base'];
+function apply(){Object.assign(TUNE.Orion,PICK[current()][2]);const h=document.documentElement,dark=cfg.theme==='Тёмная'||cfg.theme==='Авто'&&matchMedia('(prefers-color-scheme:dark)').matches;h.dataset.theme=dark?'dark':'light';
+ const s=h.style;s.setProperty('--acc',ACC[cfg.accent]);s.setProperty('--ff',FONTS[cfg.font]);s.setProperty('--fs',cfg.size+'px');s.setProperty('--lh',cfg.lh);
+ log.classList.toggle('bubbles',cfg.bubbles);h.classList.toggle('calm',cfg.calm);$('#sky').style.display=cfg.stars&&!cfg.calm?'':'none';keep('orion-cfg',cfg);dispatchEvent(new Event('skycheck'))}
+const thumbs=$('.thumbs'),down=$('#down'),pick=document.createElement('input');pick.type='file';pick.multiple=true;pick.hidden=true;document.body.append(pick);
+function showFiles(){thumbs.textContent='';files.forEach(f=>{el_('button','',f.name.slice(0,18)+' ✕',thumbs).onclick=e=>{const b=e.currentTarget;files=files.filter(v=>v!==f);b.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.7)'}],{duration:220,easing:EASE,fill:'forwards'}).onfinish=()=>b.remove()}})}
+function typer(el){let target='',shown=0,prev=0,done=null;
+ const step=t=>{const dt=prev?Math.min(t-prev,50):8;prev=t;
+  if(shown<target.length){const n=Math.min(target.length-shown,Math.max(1,Math.round((target.length-shown)*dt/180)));
+   const s=document.createElement('span');s.className='ch';s.textContent=target.slice(shown,shown+n);el.append(s);shown+=n}
+  else if(done){el.classList.remove('typing');done();return}
+  requestAnimationFrame(step)};
+ return{push(text){if(!target){el.textContent='';el.classList.add('typing');requestAnimationFrame(step)}
+   target=text.split('```').map((p,i)=>i%2?'\n✨ Создаю…\n':p).join('').replace(/`+$/,'')},
+  finish(){return new Promise(r=>target?done=r:r())}}}
+async function shrink(file){const im=await createImageBitmap(file),k=Math.min(1,1024/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.82)}
+pick.onchange=async()=>{for(const f of pick.files){try{
+   if(f.type.startsWith('video/')){await addVideo(f)}
+   else if(f.type.startsWith('image/')){if(files.filter(v=>v.img).length>=3){alert('Не больше 3 фото');continue}files.push({name:f.name,img:await shrink(f)})}
+   else{const t=await f.text();if(t.includes('\0')){alert(f.name+': такой файл пока не читаю. Подходят фото и текстовые файлы (txt, html, js, py, csv).');continue}files.push({name:f.name,text:t.slice(0,10000),cut:t.length>10000})}
+  }catch(e){alert('Не удалось открыть '+f.name)}}pick.value='';showFiles()};
+function flyPlanet(){const h=$('#hero');if(!h)return;const p=h.querySelector('.planet'),orb=$('.orb'),a=p.getBoundingClientRect(),b=orb.getBoundingClientRect();h.remove();
+ p.classList.add('fly');Object.assign(p.style,{left:a.left+'px',top:a.top+'px',animation:'none'});document.body.append(p);
+ const dx=b.left+b.width/2-a.left-a.width/2,dy=b.top+b.height/2-a.top-a.height/2;
+ p.animate([{transform:'none'},{transform:`translate(${dx*.3}px,${dy*.3-60}px) scale(1.15) rotate(120deg)`,offset:.35},{transform:`translate(${dx}px,${dy}px) scale(.12) rotate(720deg)`}],{duration:1100,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).onfinish=()=>{p.remove();hit()}}
+function hit(){const o=$('.orb');o.classList.remove('hit');void o.offsetWidth;o.classList.add('hit');setTimeout(()=>o.classList.remove('hit'),900)}
+
+function beep(){try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=660;g.gain.value=.05;o.start();o.stop(a.currentTime+.15);o.onended=()=>a.close()}catch(e){}}
+// Озвучка: длинный текст читается кусками, иначе Chrome на Android обрывает его
+let talk=0,talkBtn=null,keepU=null;
+function hush(){talk++;speechSynthesis.cancel();if(talkBtn){talkBtn.style.color='';talkBtn.getAnimations().forEach(a=>a.cancel())}const was=talkBtn;talkBtn=null;return was}
+function speak(text,btn,done){if(!window.speechSynthesis)return done?done(): alert('Озвучка не поддерживается. Открой Orion в Chrome.');
+ const busyNow=speechSynthesis.speaking||speechSynthesis.pending,was=hush();if(btn&&btn===was&&busyNow)return;
+ const clean=text.replace(/```[\s\S]*?(```|$)/g,' ').replace(/[*#_`>|~]/g,'').replace(/https?:\/\/\S+/g,'ссылка').replace(/[\p{Extended_Pictographic}\uFE0F]/gu,'').replace(/\s+/g,' ').trim();
+ if(!clean)return done&&done();const parts=clean.match(/[^.!?…;:]{1,180}[.!?…;:]*(\s|$)|.{1,180}(\s|$)|.{1,180}/g)||[clean];
+ const lang=/[а-яё]/i.test(clean)?'ru-RU':'en-US',all=speechSynthesis.getVoices(),fit=x=>x.lang.replace('_','-').startsWith(lang.slice(0,2)),best=x=>(/natural|neural|enhanced|premium/i.test(x.name)?4:0)+(/google/i.test(x.name)?2:0)+(x.localService?0:1),v=all.find(x=>x.voiceURI===cfg.voice&&fit(x))||all.filter(fit).sort((a,b)=>best(b)-best(a))[0]||all.find(x=>x.lang.replace('_','-')===lang),my=++talk;let i=0;
+ if(btn){talkBtn=btn;btn.style.color='var(--acc)';if(!cfg.calm)btn.animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:800,iterations:Infinity})}
+ const next=()=>{if(my!==talk)return;if(i>=parts.length){hush();return done&&done()}const u=keepU=new SpeechSynthesisUtterance(parts[i++]);u.lang=lang;if(v)u.voice=v;u.rate=+cfg.speed;u.pitch=+cfg.pitch;u.onend=next;
+  u.onerror=e=>{if(my!==talk)return;hush();if(done&&e.error!=='interrupted'&&e.error!=='canceled')return done();if(e.error!=='interrupted'&&e.error!=='canceled')alert('Озвучка не запустилась. Проверь в настройках телефона «Синтез речи»: нужен русский голос.')};speechSynthesis.speak(u)};
+ setTimeout(next,120)}
+if(window.speechSynthesis)speechSynthesis.getVoices();
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const ARROW=go.innerHTML,STOP='<svg class="ic" viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor"/></svg>';
+const PAUSE='<svg class="ic" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>',MIC=$('#mic').innerHTML;
+let vm=null,dict=null,useRec=!SR;
+function listen(onText,onEnd){return useRec||cfg.stt==='Точное'&&keys.groq?listenRec(onText,onEnd):listenSR(onText,onEnd)}
+function joinSpeech(list){let out='';for(let t of list){t=t.trim();const a=out.toLowerCase(),b=t.toLowerCase();if(!t||a===b||a.endsWith(' '+b))continue;out=b.startsWith(a)?t:out+' '+t}return out}
+// 1. Распознавание браузера: текст появляется прямо по ходу речи. Если молчит, переходим на запись
+function listenSR(onText,onEnd){const r=new SR();let text='',err='',done=false,dog=0;r.lang='ru-RU';r.interimResults=true;r.continuous=false;
+ const end=()=>{if(done)return;done=true;clearTimeout(dog);if(['network','service-not-allowed','audio-capture','language-not-supported'].includes(err)){useRec=true;err='aborted'}onEnd(text,err)};
+ const watch=()=>{clearTimeout(dog);dog=setTimeout(()=>{if(!text){useRec=true;err='aborted'}try{r.abort()}catch(e){}end()},7000)};
+ r.onresult=e=>{watch();text=joinSpeech(Array.from(e.results,x=>x[0].transcript));onText(text)};
+ r.onerror=e=>err=e.error;r.onend=end;watch();
+ try{r.start()}catch(e){useRec=true;err='aborted';setTimeout(end,0)}
+ return{stop(){try{r.stop()}catch(e){}setTimeout(end,600)},abort(){done=true;clearTimeout(dog);try{r.abort()}catch(e){}}}}
+// 2. Запасной способ: записываем фразу до тишины и распознаём через Whisper в Groq
+function listenRec(onText,onEnd){let dead=false,stopped=false,mr=null;
+ const h={stop(){stopped=true;if(mr&&mr.state==='recording')mr.stop()},abort(){dead=true;if(mr&&mr.state==='recording')mr.stop()}};
+ (async()=>{if(!keys.groq)return onEnd('','nokey');let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});mr=new MediaRecorder(stream)}catch(e){stream&&stream.getTracks().forEach(t=>t.stop());return dead||onEnd('','not-allowed')}
+  if(dead||stopped){stream.getTracks().forEach(t=>t.stop());return dead||onEnd('','')}
+  const parts=[],ac=new AudioContext(),an=ac.createAnalyser();ac.createMediaStreamSource(stream).connect(an);ac.resume();
+  const buf=new Uint8Array(an.fftSize),start=Date.now();let spoke=false,last=start,floor=1;
+  const tick=setInterval(()=>{an.getByteTimeDomainData(buf);let sum=0;for(const v of buf)sum+=((v-128)/128)**2;const loud=Math.sqrt(sum/buf.length),now=Date.now();
+   floor=Math.min(floor,Math.max(loud,.004));if(loud>Math.min(.05,Math.max(.018,floor*3))){spoke=true;last=now}
+   const hears=ac.state==='running';if(spoke&&now-last>1400||hears&&!spoke&&now-start>8000||now-start>(hears?30000:12000))mr.state==='recording'&&mr.stop()},100);
+  mr.ondataavailable=e=>parts.push(e.data);
+  mr.onstop=async()=>{clearInterval(tick);const heard=spoke||stopped||ac.state!=='running';ac.close();stream.getTracks().forEach(t=>t.stop());if(dead)return;
+   if(!heard)return onEnd('','no-speech');
+   try{const type=mr.mimeType||'audio/webm',f=new FormData();f.append('file',new Blob(parts,{type}),type.includes('mp4')?'voice.mp4':'voice.webm');f.append('model',cfg.stt==='Точное'?'whisper-large-v3':'whisper-large-v3-turbo');f.append('language','ru');
+    const res=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+keys.groq},body:f});if(!res.ok)throw 0;
+    const t=(await res.json()).text.trim();if(dead)return;onText(t);onEnd(t,'')}catch(e){dead||onEnd('','network')}};
+  mr.start()})();
+ return h}
+const why=e=>e==='not-allowed'?'Нет доступа к микрофону. Разреши микрофон в настройках сайта или приложения.':e==='nokey'?'Для голоса нужен ключ Groq. Отправь его сообщением.':e==='network'?'Не получилось распознать речь. Проверь интернет и VPN.':'Не получилось включить микрофон.';
+const fatal=e=>e&&e!=='no-speech'&&e!=='aborted';
+// Диктовка: микрофон превращается в паузу, оранжевая кнопка отправляет
+function words(box,text){const w=text.split(/\s+/).filter(Boolean),t=box.querySelector('p');
+ while(t.children.length>w.length)t.lastChild.remove();
+ w.forEach((v,i)=>{const e=t.children[i]||el_('span','word','',t);if(e.textContent!==v+' ')e.textContent=v+' '});t.scrollTop=t.scrollHeight}
+function bubbleBox(parent){const b=el_('div','live','',parent);b.innerHTML='<div class="eq"><i></i><i></i><i></i><i></i><i></i></div><p></p>';return b}
+function dictate(){const mic=$('#mic'),b=bubbleBox($('main'));thumbs.before(b);
+ const d=dict={acc:'',r:null,quiet:0};mic.classList.add('rec');mic.innerHTML=PAUSE;mic.setAttribute('aria-label','Пауза');q.blur();
+ d.finish=()=>{if(dict!==d)return;dict=null;mic.classList.remove('rec');mic.innerHTML=MIC;mic.setAttribute('aria-label','Голосовой ввод');leave(b,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(14px) scale(.96)'}]);
+  if(d.acc){q.value=(q.value+' '+d.acc).trim();q.oninput()}if(d.send&&(q.value.trim()||files.length))send(q.value)};
+ const turn=()=>{d.r=listen(t=>words(b,(d.acc+' '+t).trim()),(t,err)=>{d.acc=(d.acc+' '+t).trim();words(b,d.acc);d.quiet=t?0:d.quiet+1;
+  if(fatal(err)){alert(why(err));d.stopped=true}
+  if(d.stopped||d.quiet>3)return d.finish();turn()})};
+ turn()}
+function stopDict(sendIt){if(!dict)return;dict.send=sendIt;if(dict.stopped)return;dict.stopped=true;$('#mic').classList.remove('rec');dict.r.stop()}
+// Голосовой помощник: слушает, думает, отвечает голосом и снова слушает
+function openVoice(){if(busy||dict)return;if(!keys.groq&&!keys.openrouter&&!custom())return alert('Сначала отправь Orion ключ сообщением.');
+ q.blur();if(window.speechSynthesis)hush();
+ const o=el_('div','','',document.body);o.id='voice';
+ o.innerHTML='<div class="ball"><i></i><i></i><i></i></div><h2></h2><div class="vbar"><button class="vp" aria-label="Пауза"></button><button class="vx" aria-label="Закрыть">✕</button></div>';
+ const b=bubbleBox(o);o.querySelector('h2').after(b);
+ const vg=el_('div','group vpick','',null);o.querySelector('.vbar').before(vg);choose(vg,'voice','Голос','voice',voiceList());choose(vg,'voice','Тон','pitch',PITCH);
+ const v=vm={o,r:null,on:true,turn:0,quiet:0},title=o.querySelector('h2'),pb=o.querySelector('.vp');
+ const state=(n,t)=>{o.dataset.s=n;title.textContent=t;pb.innerHTML=n==='pause'?'▶':PAUSE};
+ const pause=msg=>{v.on=false;v.turn++;if(v.r)v.r.abort();if(window.speechSynthesis)hush();state('pause',msg||'Пауза')};
+ const hear=()=>{if(vm!==v||!v.on)return;const my=++v.turn;state('listen','Слушаю…');words(b,'');
+  v.r=listen(t=>{if(my===v.turn)words(b,t)},async(t,err)=>{if(my!==v.turn||vm!==v)return;
+   if(fatal(err))return pause(why(err));
+   if(!t){if(++v.quiet>3)return pause('Нажми ▶, чтобы продолжить');return setTimeout(hear,250)}
+   v.quiet=0;state('think','Думаю…');const before=hist.length;await send(t);
+   if(vm!==v||my!==v.turn)return;const last=hist[hist.length-1];
+   if(hist.length===before||!last)return pause(log.lastChild?log.lastChild.textContent:'Ответ не получен');
+   state('speak','Говорю…');words(b,last.content.replace(/```[\s\S]*?```/g,''));
+   speak(last.content,null,()=>{if(my===v.turn)setTimeout(hear,300)})})};
+ pb.onclick=()=>{if(o.dataset.s!=='pause')return pause();if(busy)return;v.on=true;v.quiet=0;hear()};
+ o.querySelector('.vx').onclick=closeVoice;
+ // первый звук из нажатия, чтобы телефон разрешил озвучку
+ if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}
+ hear()}
+function closeVoice(){const v=vm;if(!v)return;vm=null;v.turn++;if(v.r)v.r.abort();if(window.speechSynthesis)hush();leave(v.o,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(40px)'}])}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){closeVoice();stopDict()}});
+$('#talk').onclick=openVoice;
+log.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;q.value=b.dataset.q;q.oninput();q.focus()});
+$('#mic').onclick=()=>dict?stopDict(false):dictate();
+// Сообщение просто плавно всплывает на своём месте
+function launch(me){if(cfg.calm||!me.animate)return;me.style.animation='none';
+ me.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE})}
+// Фото и кадры видео храним в IndexedDB, чтобы Orion мог вернуться к ним позже
+let dbP=null;
+const db=()=>dbP||(dbP=new Promise((ok,no)=>{const r=indexedDB.open('orion-media',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>ok(r.result);r.onerror=no}));
+const idb=async(mode,fn)=>{try{const t=(await db()).transaction('m',mode),r=fn(t.objectStore('m'));return await new Promise((ok,no)=>{t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=no})}catch(e){}};
+const getMedia=async ids=>(await Promise.all(ids.map(async id=>({id,img:await idb('readonly',s=>s.get(id))})))).filter(x=>x.img);
+const lastMedia=()=>[...hist].reverse().find(m=>m.media);
+async function send(text){
+ if(!busy)codeTask=/нарисуй|картин|изображ|svg|код|сайт|игр|программ|скрипт|html|python|анимац|видео/i.test(text);
+ text=text.trim();if((!text&&!files.length)||busy)return;
+ const own=text.match(/freellmapi-[\w-]{8,}/);
+ if(own){useKey(own[0]);q.value='';q.style.height='';add('a','Ключ FreeLLMAPI сохранён, адрес сервера: '+cfg.apiUrl+'. Теперь напиши вопрос.');return}
+ const found=text.match(/gsk_[\w-]{20,}|sk-or-[\w-]{20,}/);
+ if(found){keys[found[0].startsWith('gsk_')?'groq':'openrouter']=found[0];saveKeys();q.value='';q.style.height='';add('a','Ключ сохранён. Теперь напиши вопрос.');showLeft();return}
+ const from=q.getBoundingClientRect();lastAsk=text;
+ const note=text.match(/^запомни[,:]?\s+(?:что\s+)?([\s\S]{3,300})/i);if(note){cfg.mem=(cfg.mem?cfg.mem+'\n':'')+note[1];apply()}
+ busy=true;stopper=new AbortController();go.innerHTML=STOP;go.setAttribute('aria-label','Остановить');document.body.classList.add('busy');q.value='';q.style.height='';
+ const att=files;files=[];showFiles();
+ if($('#hero')){if(cfg.planet&&!cfg.calm)flyPlanet();else $('#hero').remove()}else hit();stick=true;
+ const imgs=att.filter(f=>f.img),docs=att.filter(f=>!f.img);
+ if(!text)text=imgs.some(f=>f.video)?'Что происходит на видео?':imgs.length?'Что на фото?':'Разбери этот файл';
+ const shownText=text+att.map(f=>'\n'+(f.img?'🖼 ':'📄 ')+f.name).join('');
+ const me=add('u',shownText);imgs.forEach(f=>{const i=new Image();i.src=f.img;i.alt=f.name;me.append(i)});
+ const full=text+(imgs.some(f=>f.video)?'\n(Картинки — кадры из видео по порядку.)':'')+docs.map(f=>'\n\nФайл '+f.name+(f.cut?' (только начало)':'')+':\n'+f.text).join('');
+ const el=add('a','');el.innerHTML='<span class="dots"><i></i><i></i><i></i></span><small class="wait"></small>';launch(me,from,el);
+ const began=Date.now(),timer=setInterval(()=>{const w=el.querySelector('.wait'),n=Math.round((Date.now()-began)/1000);if(!w)return clearInterval(timer);if(n>1)w.textContent='Думаю… '+n+' с'},500);
+ try{
+  const ty=cfg.typing&&!cfg.calm?typer(el):null;
+  const msgs=[...hist.slice(-cfg.depth).map(m=>({role:m.role,content:m.ctx||m.content})),{role:'user',content:full}];
+  msgs[0]={role:msgs[0].role,content:msgs[0].content};
+  const old=!imgs.length&&/видео|ролик|кадр|фото|картинк|изображен|снимк|скрин|на н[её]й|на н[её]м/i.test(text)&&lastMedia();
+  const see=imgs.length?imgs:old?await getMedia(old.media):[];
+  if(see.length){const l=msgs.length-1;msgs[l]={role:'user',content:[{type:'text',text:full},...see.map(f=>({type:'image_url',image_url:{url:f.img}}))]}}
+  msgs.unshift({role:'system',content:system()});
+  const r=await ask(msgs,t=>ty&&ty.push(t),see.length>0);
+  if(ty){ty.push(r.text);await ty.finish()}
+  const media=imgs.map((f,i)=>Date.now()+'-'+i);await Promise.all(imgs.map((f,i)=>idb('readwrite',s=>s.put(f.img,media[i]))));
+  hist.push({role:'user',content:shownText,...(docs.length?{ctx:full.slice(0,12000)}:{}),...(media.length?{media}:{})},{role:'assistant',content:r.text});save();render(el,r.text);
+  if(r.truncated)el.append('\n(ответ обрезан — напиши «продолжай»)');
+  if(cfg.sound)beep();if(cfg.say&&!vm)speak(r.text);if(cfg.vibro&&navigator.vibrate)navigator.vibrate(60);
+ }catch(e){el.textContent=e.code==='stopped'?'Остановлено.':e.code==='rate_limited'&&freeAt()?'Лимит запросов закончился.':e.code==='rate_limited'?'Лимит запросов закончился или их слишком много. Подожди и отправь снова.':e.code==='no_key'?'Нужен API-ключ. Отправь его сюда отдельным сообщением (начинается с gsk_, sk-or- или freellmapi-).':!location.protocol.startsWith('http')&&custom()?'Открыт скачанный файл. Открой сайт: https://qerrokori-droid.github.io/Orion/':custom()&&!keys.groq&&!keys.openrouter?'Сервер '+cfg.apiUrl+' не ответил. Проверь, что FreeLLMAPI запущен на этом устройстве и в его «Разрешённых сайтах» есть '+location.origin+'.':'Ответ не получен. Попробуй отправить ещё раз.';
+  if(e.code==='rate_limited'&&freeAt())countdown(el_('div','count','',el),freeAt());
+  if(!att.length&&e.code!=='no_key'){const again=el_('button','retry','↻ Повторить',el);again.onclick=()=>{if(busy)return;me.remove();el.remove();send(shownText)}}}
+ clearInterval(timer);el.classList.remove('typing');if(stick&&cfg.scroll)setTimeout(()=>log.scrollTo({top:log.scrollHeight,behavior:cfg.calm?'auto':'smooth'}),60);busy=false;showWait();go.innerHTML=ARROW;go.setAttribute('aria-label','Отправить');document.body.classList.remove('busy');
+}
+$('#menu').onclick=drawer;$('#new').onclick=()=>open_();$('#clip').onclick=()=>pick.click();
+go.onclick=()=>dict?stopDict(true):busy?stopper.abort():send(q.value);
+q.onkeydown=e=>{if(cfg.enter&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send(q.value)}};
+q.oninput=()=>{const from=q.offsetHeight;q.style.height='';const to=Math.min(q.scrollHeight,140);q.style.height=to+'px';
+ if(!cfg.calm&&from!==to)q.animate([{height:from+'px'},{height:to+'px'}],{duration:260,easing:EASE})};
+// Когда открывается или закрывается клавиатура, строка переезжает плавно, а не прыжком
+const SPRING=CSS.supports('animation-timing-function','linear(0,1)')?'linear(0,.09,.3,.53,.73,.88,.98,1.03,1.045,1.035,1.02,1.008,1,.998,1)':'cubic-bezier(.25,1,.3,1)';
+let boxTop=$('.box').getBoundingClientRect().bottom,nearEnd=true;
+log.addEventListener('scroll',()=>nearEnd=log.scrollHeight-log.clientHeight-log.scrollTop<40,{passive:true});
+addEventListener('resize',()=>{const b=$('.box'),end=nearEnd;if(end)log.scrollTop=log.scrollHeight;
+ const now=b.getBoundingClientRect().bottom,dy=boxTop-now;boxTop=now;
+ if(cfg.calm||Math.abs(dy)<40)return;
+ for(const e of [b,thumbs,log])e.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:320,easing:EASE})});
+const gap=()=>log.scrollHeight-log.clientHeight-log.scrollTop;
+log.addEventListener('touchmove',()=>stick=false,{passive:true});
+log.addEventListener('wheel',e=>{if(e.deltaY<0)stick=false},{passive:true});
+log.addEventListener('scroll',()=>{if(gap()<8)stick=true;down.classList.toggle('show',gap()>120)});
+down.onclick=()=>{stick=true;log.scrollTo({top:log.scrollHeight,behavior:cfg.calm?'auto':'smooth'})};
+let prevT=0;
+requestAnimationFrame(function follow(t){const dt=Math.min(t-prevT,50);prevT=t;
+ if(busy&&stick&&cfg.scroll&&gap()>0)log.scrollTop+=Math.ceil(gap()*(1-Math.exp(-dt/110)));requestAnimationFrame(follow)});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',apply);
+apply();showLeft();
+// Понятный первый запуск: если ключа нет, объясняем по шагам
+function setup(){const h=$('#hero');if(!h||keys.groq||keys.openrouter||custom()||h.querySelector('.setup'))return;
+ const c=el_('div','setup','',h);c.innerHTML='<h3>Осталось подключить Orion</h3><ol><li>Открой <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a> и войди</li><li>Нажми <b>Create API Key</b> и скопируй ключ</li><li>Вставь его сюда</li></ol><input class="field" type="password" placeholder="gsk_… или freellmapi-…" autocomplete="off"><button class="save">Подключить</button><p></p>';
+ c.querySelector('.save').onclick=()=>{const k=c.querySelector('input').value.trim();if(/^freellmapi-[\w-]{8,}$/.test(k)){useKey(k);leave(c,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.9)'}]);return}
+  if(!/^(gsk_|sk-or-)[\w-]{20,}$/.test(k)){c.querySelector('p').textContent='Это не похоже на ключ. Он начинается с gsk_, sk-or- или freellmapi-.';c.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:300});return}
+  keys[k.startsWith('gsk_')?'groq':'openrouter']=k;saveKeys();showLeft();leave(c,[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.9)'}])}}
+new MutationObserver(setup).observe(log,{childList:true});setup();
+const net=el_('div','net','Нет интернета. Проверь мобильную связь или Wi-Fi.',$('main'));$('header').after(net);
+const online=()=>net.classList.toggle('off',!navigator.onLine);addEventListener('online',online);addEventListener('offline',online);online();
+// волна от нажатия на любой кнопке
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||cfg.calm||b.disabled)return;const r=el_('i','tap','',document.body);r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';r.onanimationend=()=>r.remove()});
+const c=$('#sky'),x=c.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W,H,stars=[],shot=null;
+function size(){W=c.width=innerWidth;H=c.height=innerHeight;if(!stars.length)stars=Array.from({length:60},()=>({x:Math.random()*W,y:Math.random()*H,vx:Math.random()-.5,vy:Math.random()-.5,p:Math.random()*7}));if(calm)draw(0)}
+let pt=0,ink=null;
+function paintVars(){const s=getComputedStyle(document.documentElement);ink=[s.getPropertyValue('--star'),s.getPropertyValue('--acc')]}
+addEventListener('skycheck',()=>ink=null);
+function draw(t){if(pt&&t-pt<15){if(!calm&&skyOn())return requestAnimationFrame(draw);running=false;return}const f=pt?Math.min((t-pt)/16.7,3):1;pt=t;
+ x.clearRect(0,0,W,H);if(!ink)paintVars();const [col,ac]=ink,v=(busy?1.5:.15)*f;
+ stars.forEach((a,i)=>{a.x=(a.x+a.vx*v+W)%W;a.y=(a.y+a.vy*v+H)%H;
+  x.globalAlpha=.35+.3*Math.sin(t/500+a.p);x.fillStyle=col;x.beginPath();x.arc(a.x,a.y,1.8,0,7);x.fill();
+  for(const b of stars.slice(i+1)){const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<90){x.globalAlpha=(1-d/90)*(busy?.7:.25);x.strokeStyle=ac;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}});
+ if(!shot&&Math.random()<.005)shot={x:Math.random()*W,y:0,l:1};
+ if(shot){x.globalAlpha=shot.l;x.strokeStyle=col;x.beginPath();x.moveTo(shot.x,shot.y);x.lineTo(shot.x-50,shot.y-30);x.stroke();shot.x+=10*f;shot.y+=6*f;shot.l-=.015*f;if(shot.l<=0)shot=null}
+ x.globalAlpha=1;if(!calm&&skyOn())requestAnimationFrame(draw);else running=false}
+let running=false;
+function skyOn(){return cfg.stars&&!cfg.calm&&!document.hidden}
+function startSky(){if(running||calm||!skyOn())return;running=true;pt=0;requestAnimationFrame(draw)}
+addEventListener('resize',size);addEventListener('skycheck',startSky);document.addEventListener('visibilitychange',startSky);size();startSky();
+</script>
+<script>
+(()=>{
+const K='https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/';
+const css=document.createElement('link');css.rel='stylesheet';css.href=K+'katex.min.css';document.head.append(css);
+const st=document.createElement('style');st.textContent='.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}';document.head.append(st);
+const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+const rich0=rich;
+rich=(el,t)=>rich0(el,t&&t.replace(/\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g,(m,a,b)=>'$$'+(a??b).replace(/\n/g,' ')+'$$'));
+const math=()=>{if(!window.renderMathInElement||busy)return;log.querySelectorAll('.m.a').forEach(el=>renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false}))};
+let timer;const later=()=>{clearTimeout(timer);timer=setTimeout(math,250)};
+load(K+'katex.min.js').then(()=>load(K+'contrib/auto-render.min.js')).then(()=>{new MutationObserver(later).observe(log,{childList:true,subtree:true});new MutationObserver(later).observe(document.body,{attributeFilter:['class']});later()}).catch(()=>{});
+log.addEventListener('dblclick',e=>{
+ if(busy||e.target.closest('button,img,a,pre,iframe'))return;
+ const m=e.target.closest('.m');if(!m)return;
+ if(m.classList.contains('u')){
+  for(let i=hist.length-1;i>=0;i--){const h=hist[i];
+   if(h.role==='user'&&m.textContent.startsWith(h.content)){
+    hist=hist.slice(0,i);redraw();const q=document.querySelector('#q');q.value=h.content;q.dispatchEvent(new Event('input'));q.focus();return}}
+ }else if(navigator.share)navigator.share({text:m.innerText}).catch(()=>{});
+});
+})();
+</script>
+<script>
+(()=>{
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let notes=get('orion-notes',[]),pins=get('orion-pins',[]),role=get('orion-role','Обычный');
+const ROLES={'Обычный':'','Учитель':'Объясняй как терпеливый учитель: по шагам, с примерами, в конце проверь понимание.','Программист':'Отвечай как опытный программист: рабочий код и короткие пояснения.','Друг с юмором':'Общайся на «ты», живо и с лёгким юмором.'};
+const f0=window.fetch;
+window.fetch=(u,o)=>{if(!window.orionQuick&&String(u).includes('chat/completions')&&o&&typeof o.body==='string'){try{const b=JSON.parse(o.body);b.messages.splice(1,0,{role:'system',content:'Перед ответом обдумай задачу и проверь факты и расчёты. Код давай полным и рабочим, перепроверь на ошибки. Тексты пиши живо и грамотно. Картинки и анимации в SVG или HTML делай не спеша: сначала продумай композицию, потом добавь детали, тени и градиенты. '+(ROLES[role]||'')});o={...o,body:JSON.stringify(b)}}catch(e){}}return f0(u,o)};
+const order=()=>chats.sort((a,b)=>pins.includes(b.id)-pins.includes(a.id));
+const save0=save;save=()=>{save0();order();put('orion-chats',chats)};
+const st=document.createElement('style');st.textContent=`.sv{display:block;margin:6px 0 0 auto;border:0;background:none;padding:2px;cursor:pointer;opacity:.7}.sv::after{content:'';display:block;width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E") center/contain no-repeat}.sv.ok::after{content:'';display:block;width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/contain no-repeat}
+#star::after{content:'';display:block;width:20px;height:20px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 17h16M9 4v6M15 14v6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M4 17h16M9 4v6M15 14v6'/%3E%3C/svg%3E") center/contain no-repeat}#star{display:grid;place-items:center;color:var(--ink,#eef);position:fixed;left:12px;bottom:calc(110px + env(safe-area-inset-bottom,0px));width:42px;height:42px;border-radius:50%;border:0;background:var(--card,#171d42);box-shadow:0 4px 18px #0006;z-index:5}
+#more{position:fixed;inset:0;z-index:20;background:#000a;display:flex;align-items:flex-end}#more>div{width:100%;max-height:80%;overflow-y:auto;background:var(--card,#171d42);color:var(--ink,#eef);border-radius:24px 24px 0 0;padding:16px}
+#more button,#more input{font:inherit;margin:4px;padding:8px 12px;border-radius:12px;border:1px solid #8886;background:transparent;color:inherit}#more .on{background:var(--acc,#7686ff);color:#fff}#more p{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #8884;padding-top:8px}`;document.head.append(st);
+const E=(tag,text,parent,fn)=>{const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;parent.append(e);return e};
+const mark=()=>log.querySelectorAll('.m').forEach(m=>{if(m.querySelector(':scope>.sv')||(busy&&m.classList.contains('a')))return;
+ const b=E('button','',m,()=>{const text=m.innerText.trim();notes.unshift({text,prompt:m.classList.contains('u')});if(put('orion-notes',notes))b.classList.add('ok')});b.className='sv';b.setAttribute('aria-label','Сохранить')});
+new MutationObserver(mark).observe(log,{childList:true,subtree:true});new MutationObserver(mark).observe(document.body,{attributeFilter:['class']});mark();
+function open(){document.querySelector('#more')?.remove();const o=E('div','',document.body);o.id='more';o.onclick=e=>{if(e.target===o)o.remove()};const s=E('div','',o);
+ E('h3','Роль',s);Object.keys(ROLES).forEach(n=>{E('button',n,s,()=>{role=n;put('orion-role',n);open()}).className=n===role?'on':''});
+ E('h3','Квиз',s);const t=E('input','',s);t.placeholder='Тема, например: дроби';
+ E('button','Начать',s,()=>{if(busy||!t.value.trim())return;o.remove();send('Проведи квиз из 5 вопросов по теме «'+t.value.trim()+'». Задавай по одному вопросу с вариантами А, Б, В, Г, жди мой ответ, объясняй ошибки и в конце посчитай баллы.')});
+ E('h3','Чаты',s);chats.forEach(c=>{const row=E('div','',s);E('button',c.title,row,()=>{if(!busy){o.remove();open_(c)}});E('button',pins.includes(c.id)?'Открепить':'Закрепить',row,()=>{pins=pins.includes(c.id)?pins.filter(i=>i!==c.id):[...pins,c.id];put('orion-pins',pins);order();put('orion-chats',chats);open()})});
+ [['Мои промты',true],['Шпаргалки',false]].forEach(([title,isP])=>{E('h3',title,s);const list=notes.filter(n=>n.prompt===isP);if(!list.length)E('div','Пока пусто. Нажми на значок закладки под сообщением.',s);
+  list.forEach(n=>{E('p',n.text,s);const c=E('button','Копировать',s,()=>navigator.clipboard.writeText(n.text).then(()=>c.textContent='Скопировано'));E('button','Удалить',s,()=>{notes.splice(notes.indexOf(n),1);put('orion-notes',notes);open()})})})}
+const settings0=settings;
+settings=(...args)=>{settings0(...args);const p=[...document.querySelectorAll('.page')].pop();if(!p||p.querySelector('.more-row'))return;
+ const r=row(p,'gear','Роли, квиз и сохранённое',open);r.classList.add('more-row');const i=r.querySelector('svg');
+ if(i){i.setAttribute('viewBox','0 0 24 24');i.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>'}};
+})();
+</script>
+<style>#left{display:none}#model{flex:0 1 auto;min-width:0;max-width:150px;height:34px;margin:0 auto 0 6px;padding:0 8px;border:1px solid var(--line);border-radius:17px;background:transparent;color:var(--mut);font:13px var(--ff);text-overflow:ellipsis}#model option{color:#111;background:#fff}</style>
+<script>
+(()=>{const sel=document.createElement('select');sel.id='model';sel.setAttribute('aria-label','Модель');document.querySelector('#left').after(sel);
+const sync=()=>{sel.textContent='';PICK.forEach(([name,tier],i)=>{const o=new Option(name+(allowed(i)?'':' · '+(tier==='pro'?'Про':'Ультра')),i);sel.add(o)});sel.value=current()};
+sel.onchange=()=>{const i=+sel.value;if(!allowed(i)){sync();plans();return}cfg.model=i;apply()};
+const apply0=apply;apply=()=>{apply0();sync()};sync()})();
+</script>
+<style>.devbox{display:flex;gap:8px}.devbox input{flex:1;min-width:0;font:16px var(--ff);padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit}.devbox button{flex:none;border:0;border-radius:14px;padding:0 16px;background:var(--acc);color:#fff}</style>
+<style>.vsex{position:absolute;left:0;right:0;top:calc(70px + env(safe-area-inset-top,0px));display:flex;justify-content:center;gap:8px;z-index:2}.vsex button{border:1px solid var(--line);border-radius:20px;padding:8px 18px;background:var(--card);color:inherit;transition:transform .2s,background .3s}.vsex button.on{background:var(--acc);color:#fff;transform:scale(1.08)}
+button{transition:transform .18s cubic-bezier(.2,1.6,.4,1),background-color .3s,opacity .3s}button:active{transform:scale(.92)}
+.group>*,.plan{animation:pop .5s cubic-bezier(.2,.9,.25,1) both}.group>*:nth-child(2),.plan:nth-of-type(2){animation-delay:.06s}.group>*:nth-child(3),.plan:nth-of-type(3){animation-delay:.12s}.group>*:nth-child(n+4){animation-delay:.18s}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.97)}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}</style>
+<script>
+(()=>{const f1=window.fetch;
+window.fetch=(u,o)=>{if(current()<5&&String(u).includes('groq.com')&&o&&typeof o.body==='string'){o={...o,body:o.body.replace('openai/gpt-oss-120b','openai/gpt-oss-20b')}}return f1(u,o)};
+new MutationObserver(()=>{const x=document.querySelector('.vx');if(!x)return;const host=x.closest('body>*')||x.parentElement;if(host.querySelector('.vsex'))return;
+ const w=document.createElement('div');w.className='vsex';[['Мужской','0.75'],['Женский','1.15']].forEach(([n,p])=>{const b=document.createElement('button');b.textContent=n;b.dataset.p=p;b.className=String(cfg.pitch)===p?'on':'';
+ b.onclick=e=>{e.stopPropagation();cfg.pitch=p;apply();[...w.children].forEach(c=>c.className=c.dataset.p===p?'on':'')};w.append(b)});host.append(w)}).observe(document.body,{childList:true,subtree:true})})();
+</script>
+<style>
+.flyw{position:fixed;z-index:7;pointer-events:none}.flyw>.u{animation:none;max-width:none;width:100%;margin:0}.flyw>.u::after{display:none}
+.ch{animation:ch .28s ease-out both}
+.wait{margin-left:8px;color:var(--mut);font-size:12px;animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{opacity:.35}}
+.count{margin:8px 4px;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums;animation:rise .4s both}
+#limitbar{margin:0 0 6px;padding:8px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);text-align:center}
+.meter{display:block;height:5px;margin:0 12px 10px;border-radius:5px;background:var(--line);overflow:hidden}
+.meter::after{content:"";display:block;height:100%;background:var(--acc);transform-origin:0 0;transform:scaleX(var(--v));animation:fill 1s cubic-bezier(.2,.8,.2,1)}
+@keyframes fill{from{transform:scaleX(0)}}
+.apif{display:flex;flex-direction:column;gap:6px}.apif .field{color:var(--ink)}
+.apif .save{margin-top:8px;border-radius:12px;background:var(--acc);color:#fff;padding:12px}.apif output{display:block;min-height:1.5em;font-size:14px;color:var(--mut);white-space:pre-wrap}
+/* анимации */
+.aura{position:fixed;width:70vmax;height:70vmax;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 16%,transparent),transparent);top:-30vmax;left:-25vmax;animation:drift 18s ease-in-out infinite alternate}
+.aura+.aura{top:auto;left:auto;right:-30vmax;bottom:-30vmax;background:radial-gradient(closest-side,color-mix(in srgb,var(--star) 14%,transparent),transparent);animation-duration:23s;animation-direction:alternate-reverse}
+@keyframes drift{to{transform:translate(18vmax,14vmax) scale(1.2)}}
+#hero h2{background:linear-gradient(90deg,var(--ink) 35%,var(--acc) 50%,var(--ink) 65%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .8s .25s both,shine 6s 1s linear infinite}
+@keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+#go svg{transition:transform .35s cubic-bezier(.2,1.8,.4,1)}.typed #go{animation:ready .5s cubic-bezier(.2,1.6,.4,1)}.typed #go svg{transform:scale(1.18)}
+@keyframes ready{40%{transform:scale(1.16)}}
+#new svg,#clip svg{transition:transform .45s cubic-bezier(.2,1.6,.4,1)}#new:active svg,#clip:active svg{transform:rotate(180deg)}
+#more{animation:ch .25s}#more>div{animation:sheet .48s cubic-bezier(.2,1.05,.3,1)}
+@keyframes sheet{from{transform:translateY(100%)}}
+#more h3,#more button{animation:rise .4s both}
+.acts button:active svg{animation:wiggle .4s}@keyframes wiggle{30%{transform:rotate(-18deg) scale(1.2)}70%{transform:rotate(14deg)}}
+.hd,.li{animation:rise .35s both}
+.plan.ultra{position:relative;overflow:hidden}.plan.ultra::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,color-mix(in srgb,var(--star) 28%,transparent) 50%,transparent 60%);transform:translateX(-100%);animation:sweep 3.6s ease-in-out infinite}
+@keyframes sweep{45%,100%{transform:translateX(100%)}}
+.calm .aura{display:none}.calm #hero h2{color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.aura{display:none}#hero h2{color:var(--ink)}}
+</style>
+<script>
+document.body.prepend(el_('div','aura'),el_('div','aura'));
+q.addEventListener('input',()=>document.body.classList.toggle('typed',!!q.value.trim()));
+log.addEventListener('click',()=>setTimeout(()=>q.dispatchEvent(new Event('input'))));
+const bar=el_('div','count');bar.id='limitbar';bar.hidden=true;$('.box').before(bar);
+function showWait(){const t=freeAt();bar.hidden=!t;if(t&&bar.dataset.t!=t){bar.dataset.t=t;countdown(bar,t)}
+ if(!t){delete bar.dataset.t}}
+setInterval(showWait,2000);showWait();
+function apiPage(back=settings){const p=page('Свой API',back),w=el_('div','apif','',p);
+ const field=(label,value,hint,type)=>{el_('div','cap',label,w);const i=el_('input','field','',w);i.value=value;i.placeholder=hint;i.type=type||'text';i.autocomplete='off';i.autocapitalize='off';i.spellcheck=false;i.setAttribute('aria-label',label);return i};
+ const url=field('Адрес сервера',cfg.apiUrl,'https://мой-сервер/v1'),key=field('Ключ',keys.custom||'','freellmapi-…','password'),model=field('Модель',cfg.apiModel,'auto');
+ toggle(el_('div','group','',w),'spark','Сначала свой API','apiFirst');
+ const save=el_('button','save','Сохранить и проверить',w),out=el_('output','','',w);
+ el_('button','row','Отключить свой API',w).onclick=()=>{cfg.apiUrl='';delete keys.custom;saveKeys();apply();apiPage(back)};
+ el_('div','cap','Подходит FreeLLMAPI и любой OpenAI-совместимый сервер. Адрес — https:// или http://localhost. Ключ хранится только в этом браузере.',w);
+ save.onclick=async()=>{const u=normUrl(url.value),k=key.value.trim();
+  if(!u){out.textContent=u===null?'Такой адрес браузер заблокирует: нужен https:// (http можно только для localhost).':'Впиши адрес сервера.';return}
+  if(!k){out.textContent='Впиши ключ.';return}
+  cfg.apiUrl=u;cfg.apiModel=model.value.trim()||'auto';keys.custom=k;saveKeys();apply();url.value=u;save.disabled=true;out.textContent='Проверяю…';const t=Date.now();
+  try{const r=await fetch(u+'/chat/completions',{method:'POST',signal:AbortSignal.timeout(25000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+k},body:JSON.stringify({model:cfg.apiModel,messages:[{role:'user',content:'Ответь одним словом: привет'}],stream:false})});
+   const ok=r.ok&&(await r.json().catch(()=>null))?.choices;
+   out.textContent=ok?'✓ Работает. Ответил за '+((Date.now()-t)/1000).toFixed(1)+' с':r.status===401||r.status===403?'Сервер не принял ключ.':r.status===404?'По этому адресу нет API. Проверь адрес и модель.':r.status===429?'Ключ верный, но лимит сейчас исчерпан.':'Сервер ответил не так, как ожидалось (код '+r.status+').'}
+  catch(e){out.textContent='Не достучался. Проверь: сервер запущен на этом устройстве, и в панели FreeLLMAPI в «Разрешённых сайтах» есть '+location.origin+'. Если браузер спросит доступ к локальным устройствам, разреши.'}
+  save.disabled=false}}
+</script>
+<style>
+.glow{position:absolute;inset:0;border-radius:18px;box-shadow:0 8px 32px 4px color-mix(in srgb,var(--acc) 55%,transparent);opacity:0}
+.flyw>.u{position:relative}
+.spark{position:fixed;z-index:7;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--acc);pointer-events:none}
+.u{overflow:visible}.u::after{display:none}.u>.sv{position:absolute;right:100%;top:50%;margin:-14px 4px 0 0;opacity:.35}
+#fps{position:fixed;right:8px;top:calc(64px + env(safe-area-inset-top,0px));z-index:30;padding:3px 9px;border-radius:10px;background:#000b;color:#7f7;font:12px ui-monospace,monospace;pointer-events:none}
+.info{margin:4px 6px;font-size:13px;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script>
+let fpsOn=false;
+function fps(){const old=$('#fps');if(old){old.remove();fpsOn=false;return}fpsOn=true;const b=el_('div','','— FPS',document.body);b.id='fps';let n=0,t0=performance.now();
+ requestAnimationFrame(function f(t){if(!b.isConnected)return;n++;if(t-t0>=500){b.textContent=Math.round(n*1000/(t-t0))+' FPS';n=0;t0=t}requestAnimationFrame(f)})}
+function devMenu(back){if(!cfg.owner)return;const p=page('Разработчик',back);
+ let g=group(p,'Всё открыто бесплатно');
+ choose(g,'spark','Модель','model',PICK.map((m,i)=>[i,m[0]]));choose(g,'gauge','Скорость ответов','pace',['Авто','Быстро','Умно']);choose(g,'folder','Память диалога','depth',[['6','6 сообщений'],['12','12 сообщений'],['30','30 сообщений'],['60','60 сообщений']]);
+ textfield(p,'Свои инструкции для Orion','devPrompt','Например: отвечай как космический пират',3);
+ g=group(p,'Инструменты');
+ row(g,'gauge','Счётчик FPS',fps);
+ row(g,'spark','Проверить вылет сообщения',()=>{close_();const m=add('u','Тестовый полёт 🚀');launch(m,q.getBoundingClientRect());setTimeout(()=>m.remove(),2500)});
+ row(g,'key','Свой API и проверка',()=>apiPage(()=>devMenu(back)));
+ row(g,'again','Сбросить таймеры лимитов',()=>{waits={};keep('orion-wait',waits);usage.left={};keep('orion-use',usage);showWait();alert('Таймеры в приложении сброшены. Лимиты самого сервиса это не меняет.')});
+ row(g,'file','Скачать отчёт',()=>download('orion-report.json',JSON.stringify({cfg:{...cfg,mem:undefined,name:undefined},usage,lastInfo,chats:chats.length,screen:[innerWidth,innerHeight],ua:navigator.userAgent},null,1)));
+ el_('div','cap','Сведения',p);
+ el_('div','info','Последний ответ: '+(lastInfo?lastInfo.who+' за '+(lastInfo.ms/1000).toFixed(1)+' с':'ещё не было')+'\nЗапросов сегодня: '+Object.values(usage.n).reduce((a,b)=>a+b,0)+'\nЧатов сохранено: '+chats.length+'\nСвой API: '+(custom()?cfg.apiUrl:'не подключён'),p)}
+</script>
+<style>
+:root[data-skin=ny]{color-scheme:dark;--bg:#0b1630;--side:#14234a;--card:#132045;--ink:#f3f7ff;--mut:#a9b8da;--line:#2a3d6e;--star:#ffd76a}
+:root[data-skin=space]{color-scheme:dark;--bg:#05040f;--side:#141030;--card:#110e28;--ink:#efeaff;--mut:#a59ec8;--line:#2e2758;--star:#ffd9a0}
+:root[data-skin=net]{color-scheme:dark;--bg:#0e0d0c;--side:#1c1a17;--card:#1a1816;--ink:#f4efe6;--mut:#a39c90;--line:#34302a;--star:#f0c9a8}
+#fx{opacity:1}
+:root[data-skin] .aura{display:none}
+:root[data-skin=space] body{background:radial-gradient(90% 55% at 15% 12%,#4b1d7a66,transparent),radial-gradient(80% 50% at 90% 45%,#0f4c8a55,transparent),radial-gradient(90% 40% at 40% 95%,#7a1d5a44,transparent),var(--bg)}
+:root[data-skin=ny] body{background:linear-gradient(#0a1128,#14295a)}
+:root[data-skin] .box,:root[data-skin] .u,:root[data-skin] .bubbles .a{background:color-mix(in srgb,var(--card) 86%,transparent)}
+.skin{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:20px;padding:22px 18px;margin-top:12px;color:#fff;animation:rise .5s both}
+.skin b{display:block;font:400 22px Georgia,serif}.skin small{opacity:.8}.skin.on{outline:2px solid var(--acc);outline-offset:2px}
+.skin:nth-of-type(3){animation-delay:.07s}.skin:nth-of-type(4){animation-delay:.14s}.skin:nth-of-type(5){animation-delay:.21s}
+.wash{position:fixed;inset:0;z-index:25;pointer-events:none;background:radial-gradient(circle,var(--acc),transparent 70%);animation:wash .8s ease-out forwards}
+@keyframes wash{from{opacity:.7;transform:scale(.3)}to{opacity:0;transform:scale(2.2)}}
+</style>
+<script>
+const SKINS={'':['Обычная','Как было','#8a857b,#3d3a35'],ny:['Новый год','Снег и гирлянда','#1c3f86,#a3263a','#e2455a'],space:['Вселенная','Звёзды, туманности и планеты','#2a1160,#0b3766','#8b6cf0'],net:['Мега ум','Шар из точек и линий','#2a231d,#7a4a32','#d97757'],glass:['Жидкое стекло','Прозрачные панели и живые капли','#2b6cff,#c14fd0,#22c7b8','#5aa8ff']};
+(()=>{const cv=el_('canvas');cv.id='fx';$('#sky').after(cv);const g=cv.getContext('2d');
+let W,H,pts=[],pairs=[],on=false,last=0,a=0;
+const skin=()=>SKINS[cfg.skin]?cfg.skin:'';
+function build(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);const k=skin();pairs=[];
+ const rnd=n=>Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random(),p:Math.random()*7}));
+ if(k==='glass')pts=rnd(6);else if(k==='ny')pts=rnd(100);else if(k==='space')pts=rnd(200);
+ else if(k==='net'){const n=190;pts=Array.from({length:n},(_,i)=>{const y=1-i/(n-1)*2,q=Math.sqrt(1-y*y),f=i*2.39996;return{x:Math.cos(f)*q,y,z:Math.sin(f)*q,p:Math.random()*7}});
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const u=pts[i],v=pts[j];if(Math.hypot(u.x-v.x,u.y-v.y,u.z-v.z)<.36)pairs.push([i,j])}}}
+const dot=(x,y,r,c,al=1)=>{g.globalAlpha=al;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+function snow(t,f){for(const s of pts){s.y+=(.4+s.r*1.3)*f;s.x+=Math.sin(t/900+s.p)*.35*f;if(s.y>H+4){s.y=-4;s.x=Math.random()*W}dot(s.x,s.y,1+s.r*2.4,'#fff',.35+s.r*.5)}
+ // гирлянда под шапкой
+ const col=['#ff5566','#ffd24a','#4ad991','#57a8ff','#c77dff'],step=W/12,wire=x=>58+Math.sin((x%(W/3))/(W/3)*Math.PI)*16;
+ g.globalAlpha=.6;g.strokeStyle='#355';g.lineWidth=1.5;g.beginPath();for(let x=0;x<=W;x+=6)x?g.lineTo(x,wire(x)):g.moveTo(x,wire(x));g.stroke();
+ for(let i=0;i<12;i++){const x=step*(i+.5),y=wire(x)+6,c=col[i%5],l=.5+.5*Math.sin(t/350+i*1.7);dot(x,y,11,c,.1+l*.18);dot(x,y,4,c,.55+l*.45)}}
+function space(t,f){for(const s of pts){s.x-=(.03+s.r*s.r*.35)*f*(busy?5:1);if(s.x<0){s.x=W;s.y=Math.random()*H}dot(s.x,s.y,.4+s.r*s.r*1.7,'#fff',.35+.6*Math.abs(Math.sin(t/900+s.p)))}
+ for(const[px,py,r,c,speed]of[[W*.84,H*.22,30,'#e8935a',1],[W*.12,H*.68,17,'#5aa9e8',-1.7]]){const y=py+Math.sin(t/2200*speed)*8,sh=g.createRadialGradient(px-r*.4,y-r*.4,2,px,y,r);sh.addColorStop(0,'#fff');sh.addColorStop(.35,c);sh.addColorStop(1,'#160f30');g.globalAlpha=.75;g.fillStyle=sh;g.beginPath();g.arc(px,y,r,0,7);g.fill();
+  g.strokeStyle=c;g.lineWidth=1;g.globalAlpha=.4;g.beginPath();g.ellipse(px,y,r*1.9,r*.55,-.35,0,7);g.stroke();dot(px+Math.cos(t/900*speed)*r*1.9*.94+Math.sin(t/900*speed)*r*.55*.34,y-Math.cos(t/900*speed)*r*1.9*.34+Math.sin(t/900*speed)*r*.55*.94,2.5,'#fff',.9)}}
+function net(t,f){a+=(busy?.018:.004)*f;const R=Math.min(W,H)*.4*(1+.03*Math.sin(t/(busy?220:1100))),ca=Math.cos(a),sa=Math.sin(a),ct=Math.cos(.4),st=Math.sin(.4);
+ const q=pts.map(p=>{const x=p.x*ca+p.z*sa,z=p.z*ca-p.x*sa,y=p.y*ct-z*st,d=p.y*st+z*ct,k=1+d*.22;return[W/2+x*R*k,H*.45+y*R*k,(d+1)/2]});
+ g.strokeStyle='#d97757';g.lineWidth=.8;for(const[i,j]of pairs){g.globalAlpha=.05+(q[i][2]+q[j][2])*(busy?.2:.12);g.beginPath();g.moveTo(q[i][0],q[i][1]);g.lineTo(q[j][0],q[j][1]);g.stroke()}
+ q.forEach(([x,y,d],i)=>dot(x,y,.8+d*2,'#f0c9a8',.2+d*.6*(.7+.3*Math.sin(t/500+pts[i].p))))}
+function glass(t){const col=['#2b6cff','#c14fd0','#22c7b8','#ff7a59','#7b5cff','#2bb3ff'];pts.forEach((s,i)=>{const x=W*(.5+.45*Math.sin(t/(5200+i*700)+s.p)),y=H*(.5+.45*Math.cos(t/(6100+i*500)+s.p*2)),r=W*(.28+s.r*.22),q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,col[i]+'cc');q.addColorStop(.6,col[i]+'55');q.addColorStop(1,col[i]+'00');g.globalAlpha=1;g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)})}
+const DRAW={ny:snow,space,net,glass};
+function frame(t){const k=skin();if(!k||cfg.calm||document.hidden){on=false;g.clearRect(0,0,W,H);return}requestAnimationFrame(frame);
+ if(t-last<15)return;const f=last?Math.min((t-last)/16.7,3):1;last=t;g.clearRect(0,0,W,H);DRAW[k](t,f);g.globalAlpha=1}
+let built='';
+function sync(){const k=skin(),h=document.documentElement;
+ if(k){h.dataset.skin=k;h.dataset.theme='dark';h.style.setProperty('--acc',SKINS[k][3]);$('#sky').style.display='none'}else delete h.dataset.skin;
+ cv.style.display=k&&!cfg.calm?'':'none';if(k!==built){built=k;build()}dispatchEvent(new Event('skycheck'));
+ if(k&&!on&&!cfg.calm&&!document.hidden){on=true;last=0;requestAnimationFrame(frame)}}
+const apply0=apply;apply=()=>{apply0();sync()};
+// клавиатура меняет высоту окна, поэтому картинку перестраиваем только после поворота или смены ширины
+addEventListener('resize',()=>{if(innerWidth!==W||Math.abs(innerHeight-H)>400)build();else{const d=cv.width/W;H=innerHeight;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}});
+document.addEventListener('visibilitychange',sync);apply()})();
+function skinPage(back){const p=page('Темы',back);
+ for(const[k,[name,text,colors]]of Object.entries(SKINS)){const b=el_('button','skin'+((cfg.skin||'')===k?' on':''),'',p);el_('b','',name,b);el_('small','',text,b);b.style.background='linear-gradient(120deg,'+colors+')';
+  b.onclick=()=>{cfg.skin=k;apply();if(!cfg.calm){const w=el_('i','wash','',document.body);w.onanimationend=()=>w.remove()}close_()}}}
+</script>
+<style>.m.u img{max-width:170px}#log{overflow-x:hidden}.fbar button{white-space:nowrap;font-size:13px;padding:11px 2px}#voice{padding-top:130px}</style>
+<script>
+// Листание барабаном: сверху сообщения скручиваются и улетают, снизу открываются как крышка
+(()=>{const Z=110;let queued=false;
+function roll(){queued=false;const top=log.scrollTop,left=log.scrollHeight-log.clientHeight-top,H=log.clientHeight,on=cfg.roll&&!cfg.calm,base=log.offsetTop;
+ const list=[];for(const m of log.children){if(m.id==='hero')continue;if(m.classList.contains('a')&&!cfg.bubbles&&m.children.length)list.push(...m.children);else list.push(m)}
+ // сначала читаем все размеры, потом пишем стили: так не тормозит
+ const pos=list.map(e=>{let y=0;for(let n=e;n&&n!==log.offsetParent;n=n.offsetParent)y+=n.offsetTop;return y-base-top+e.offsetHeight/2});
+ list.forEach((e,i)=>{const c=pos[i];let k=0,up=false;
+  if(on&&e.style.visibility!=='hidden'&&e.offsetHeight<=130){const zt=Math.min(Z,top),zb=Math.min(Z,Math.max(0,left-60));
+   if(c<zt){k=Math.min(1,(zt-c)/Z);up=true}else if(c>H-zb)k=Math.min(1,(c-H+zb)/Z)}
+  if(!k){if(e.dataset.roll){e.style.transform=e.style.opacity=e.style.transformOrigin='';delete e.dataset.roll}return}
+  e.dataset.roll=1;e.style.animation='none';e.style.transformOrigin=up?'50% 100%':'50% 0';
+  e.style.transform=up?`perspective(520px) translateY(${k*18}px) rotateX(${k*35}deg) scale(${1-k*.12})`:`perspective(520px) translateY(${-k*18}px) rotateX(${-k*35}deg) scale(${1-k*.12})`;
+  e.style.opacity=1-k*.5})}
+const later=()=>{if(!queued){queued=true;requestAnimationFrame(roll)}};
+log.addEventListener('scroll',later,{passive:true});addEventListener('resize',later);
+new MutationObserver(later).observe(log,{childList:true,subtree:true});
+const apply0=apply;apply=()=>{apply0();later()}})();
+</script>
+<style>
+:root[data-skin=glass]{color-scheme:dark;--bg:#0a0c18;--side:#1b1f36;--card:#1d2138;--ink:#f5f7ff;--mut:#c0c6e0;--line:#ffffff33}
+:root[data-skin=glass] :is(.box,.u,.bubbles .a,.group,.file,.plan,.cards button,#model,#limitbar,#hints button){background:linear-gradient(135deg,#ffffff2b,#ffffff0d 55%,#ffffff1c);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);border:1px solid #ffffff3d;box-shadow:inset 0 1px 1px #ffffff66,inset 0 -1px 1px #ffffff1f,0 8px 30px #0005}
+:root[data-skin=glass] :is(.page,.drawer){background:#10132699;-webkit-backdrop-filter:blur(28px) saturate(1.8);backdrop-filter:blur(28px) saturate(1.8)}
+#hints{display:flex;gap:6px;margin:0 2px 6px;min-width:0}
+#hints button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:8px;animation:hint .32s cubic-bezier(.2,1.6,.4,1) both}
+#hints button:nth-child(2){animation-delay:.04s}#hints button:nth-child(3){animation-delay:.08s}
+@keyframes hint{from{opacity:0;transform:translateY(14px) scale(.8)}}
+.thumbs button{animation:hint .4s cubic-bezier(.2,1.6,.4,1) both}
+.box:focus-within{transform:translateY(-2px)}.box{transition:transform .35s cubic-bezier(.2,1.6,.4,1),box-shadow .3s,border-color .3s}
+#lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;animation:ch .3s}
+#lock input{font:24px var(--ff);text-align:center;width:200px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+</style>
+<script>
+q.setAttribute('spellcheck','true');q.setAttribute('autocorrect','on');q.setAttribute('autocapitalize','sentences');q.lang='ru';
+// Подсказки слов: частые слова и слова из твоих прошлых сообщений
+(()=>{const BASE='привет пожалуйста спасибо сделай напиши нарисуй объясни расскажи придумай переведи помоги улучши добавь исправь почему сколько сегодня завтра сейчас хорошо можно нужно чтобы который интерфейс анимацию картинку приложение сообщение интересное подробнее коротко программу сайт игру видео фото голос тему настройки'.split(' ');
+const box=el_('div','');box.id='hints';box.hidden=true;$('.box').before(box);
+const words=()=>{const n=new Map(BASE.map(w=>[w,1]));for(const c of chats)for(const m of c.h||[])if(m.role==='user')for(const w of String(m.content).toLowerCase().match(/[а-яёa-z]{4,}/g)||[])n.set(w,(n.get(w)||0)+2);return[...n].sort((a,b)=>b[1]-a[1]).map(x=>x[0])};
+let dict=null,shown='';
+// отличаются не больше чем на одну букву (замена, пропуск, лишняя или две местами)
+function near(a,b){if(Math.abs(a.length-b.length)>1)return false;let i=0;while(i<a.length&&a[i]===b[i])i++;const x=a.slice(i),y=b.slice(i);return x.slice(1)===y.slice(1)||x.slice(1)===y||x===y.slice(1)||x.length>1&&x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2)}
+function update(){const m=q.value.slice(0,q.selectionStart).match(/[а-яёa-z]{2,}$/i);let list=[];
+ if(cfg.t9&&m){dict=dict||words();const a=m[0].toLowerCase();list=dict.filter(w=>w!==a&&w.startsWith(a)).slice(0,3);if(!list.length&&a.length>=4&&!dict.includes(a))list=dict.filter(w=>near(a,w.slice(0,a.length))||near(a,w)).slice(0,3)}
+ const key=list.join();box.hidden=!list.length;if(key===shown)return;shown=key;box.textContent='';
+ for(const w of list){const b=el_('button','',w,box);b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{const pos=q.selectionStart,m=q.value.slice(0,pos).match(/[а-яёa-z]+$/i);if(!m)return;const word=m[0][0]===m[0][0].toUpperCase()?w[0].toUpperCase()+w.slice(1):w;
+  q.setRangeText(word+' ',pos-m[0].length,pos,'end');q.dispatchEvent(new Event('input'))}}}
+q.addEventListener('input',update);go.addEventListener('click',()=>{dict=null;setTimeout(update)});q.addEventListener('keydown',e=>{if(e.key==='Enter')setTimeout(()=>{dict=null;update()})})})();
+// Видео: берём 3 кадра и, если есть ключ Groq, распознаём речь из звука
+async function addVideo(file){if(files.some(f=>f.img))return alert('Для видео нужно всё место: сначала убери фото.');
+ const v=document.createElement('video'),url=URL.createObjectURL(file);v.muted=true;v.playsInline=true;v.preload='auto';
+ const wait=name=>new Promise((ok,no)=>{const t=setTimeout(no,8000);v.addEventListener(name,()=>{clearTimeout(t);ok()},{once:true})});
+ try{const ready=wait('loadeddata');v.src=url;await ready;const d=isFinite(v.duration)?v.duration:1,k=Math.min(1,768/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=v.videoWidth*k;c.height=v.videoHeight*k;if(!c.width)throw 0;
+  const got=[];for(const[i,at]of[.1,.5,.9].entries()){const s=wait('seeked');v.currentTime=d*at;await s;c.getContext('2d').drawImage(v,0,0,c.width,c.height);got.push({name:'кадр '+(i+1),img:c.toDataURL('image/jpeg',.75),video:true})}
+  files.push(...got)}finally{URL.revokeObjectURL(url)}
+ if(keys.groq&&file.size<25e6){try{const f=new FormData();f.append('file',file,file.name);f.append('model','whisper-large-v3-turbo');
+   const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{Authorization:'Bearer '+keys.groq},body:f});const t=r.ok&&(await r.json()).text.trim();if(t)files.push({name:'звук из видео',text:t.slice(0,6000)})}catch(e){}}}
+// PIN-код при входе
+const hashPin=async v=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('orion:'+v)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function setPin(){if(cfg.pin){const v=prompt('Введи текущий PIN');if(v===null)return;if(await hashPin(v)!==cfg.pin)return alert('PIN неверный');cfg.pin=''}
+ else{const v=prompt('Новый PIN: от 4 цифр');if(v===null)return;if(!/^\d{4,12}$/.test(v))return alert('Нужно от 4 до 12 цифр');cfg.pin=await hashPin(v)}apply();settings()}
+(()=>{if(!cfg.pin)return;const o=el_('div','','',document.body);o.id='lock';el_('h1','','Orion',o);const i=el_('input','','',o);i.type='password';i.inputMode='numeric';i.placeholder='PIN';i.setAttribute('aria-label','PIN-код');
+ const main=$('main');main.inert=true;
+ i.oninput=async()=>{if(i.value.length>=4&&await hashPin(i.value)===cfg.pin){main.inert=false;leave(o)}};
+ el_('button','','Забыл PIN',o).onclick=()=>{if(!confirm('Удалить PIN, ключи и все чаты с этого устройства?'))return;['orion-keys','orion-chats','orion-notes','orion-pins'].forEach(k=>localStorage.removeItem(k));cfg.pin='';keep('orion-cfg',cfg);location.reload()}})();
+</script>
+<style>.who{text-align:center;margin-top:24px;animation:rise .5s both}.who img{width:88px;height:88px;border-radius:50%;border:2px solid var(--acc)}.who b{display:block;font-size:20px;margin-top:8px}.who small{color:var(--mut)}.gbtn{display:flex;justify-content:center;margin-top:24px;min-height:44px}</style>
+<script>
+// Вход через Google. Client ID не секретный: его можно вписать прямо сюда
+const GOOGLE_CLIENT_ID='';
+let account=load('orion-account',null);
+const googleId=()=>GOOGLE_CLIENT_ID||load('orion-gid','');
+let gsi=null;
+const loadGoogle=()=>gsi||(gsi=new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://accounts.google.com/gsi/client';t.onload=ok;t.onerror=()=>{gsi=null;t.remove();no()};document.head.append(t)}));
+// Из ответа Google берём только имя, почту и фото. Это для показа на этом устройстве, а не защита
+function readToken(j){const b=atob(j.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'));return JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}
+function accountPage(back){const p=page('Аккаунт',back);
+ if(account){const w=el_('div','who','',p);if(/^https:\/\/[\w.-]+\.googleusercontent\.com\//.test(account.picture||'')){const i=el_('img','','',w);i.src=account.picture;i.alt='';i.referrerPolicy='no-referrer'}el_('b','',account.name,w);el_('small','',account.email,w);
+  el_('button','row','Выйти',p).onclick=()=>{account=null;localStorage.removeItem('orion-account');window.google?.accounts.id.disableAutoSelect();accountPage(back)};
+  el_('div','cap','Чаты и ключи остаются на этом устройстве и никуда не отправляются.',p);return}
+ if(!location.protocol.startsWith('http')){el_('div','cap','Вход работает только на сайте: https://qerrokori-droid.github.io/Orion/',p);return}
+ if(!googleId()){el_('div','cap','Нужен Client ID из Google Cloud (заканчивается на .apps.googleusercontent.com). Секрет не нужен.',p);
+  const i=el_('input','field','',p);i.placeholder='…apps.googleusercontent.com';i.setAttribute('aria-label','Client ID');const save=el_('button','row','Сохранить',p),out=el_('div','cap','',p);
+  save.onclick=()=>{const v=i.value.trim();if(!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){out.textContent='Это не похоже на Client ID.';return}keep('orion-gid',v);accountPage(back)};return}
+ const box=el_('div','gbtn','',p),note=el_('div','cap','Загружаю вход Google…',p);
+ loadGoogle().then(()=>{if(!box.isConnected)return;google.accounts.id.initialize({client_id:googleId(),callback:r=>{try{const u=readToken(r.credential);account={name:u.name||u.email,email:u.email,picture:u.picture};keep('orion-account',account);if(!cfg.name){cfg.name=u.given_name||'';apply()}accountPage(back)}catch(e){note.textContent='Не получилось войти. Попробуй ещё раз.'}}});
+  google.accounts.id.renderButton(box,{theme:'filled_blue',size:'large',shape:'pill',locale:'ru'});note.textContent='Если кнопка не работает, проверь адрес сайта в настройках Client ID.'}).catch(()=>note.textContent='Google не загрузился. Проверь интернет.');
+ if(!GOOGLE_CLIENT_ID)el_('button','row','Изменить Client ID',p).onclick=()=>{localStorage.removeItem('orion-gid');accountPage(back)}}
+</script>
+<script>setTimeout(async()=>{const used=new Set([...chats.flatMap(c=>c.h||[]),...hist].flatMap(m=>m.media||[]));for(const k of await idb('readonly',s=>s.getAllKeys())||[])if(!used.has(k))idb('readwrite',s=>s.delete(k))},3000)</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
